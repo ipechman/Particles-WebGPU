@@ -98,6 +98,15 @@ Run the palette/renderer regression checks with `node --test tests/*.test.mjs`
   batches use disjoint counter ranges, voxel occupancy uses atomic writes, and AO
   reuses a shared-memory neighborhood tile. Detail/Bloom/Kuwahara results are reused
   whenever the displayed image and relevant effect settings are unchanged.
+- Once refinement finishes, an unchanged image stays on the canvas without
+  further GPU submissions. The footer reads **Idle**. The app still checks
+  input and pending Focus work each animation frame. During refinement,
+  hidden batches skip the final composite until the visible image changes.
+- The Kuwahara filter allocates two full-resolution RGBA16F textures while
+  enabled and releases both when disabled. The blur and final color passes
+  share one target. Compared with three always-allocated textures, this saves
+  24 bytes per pixel with the filter off (47.5 MiB at 1920×1080) and 8 bytes
+  per pixel with it on.
 
 ### More detail per particle
 
@@ -114,8 +123,10 @@ at least one point per surviving branch. Pilot visibility never removes a branch
 Each leaf samples all child maps, avoiding holes from fixing one child for a region.
 
 The hierarchy is bounded to 8,192 visited nodes, 1,024 leaves, and 24 levels. After
-80 ms without camera motion, its allocation updates. Focus keeps the original
-12-byte base-particle buffer; a draw table uses at most 82.5 KiB. At most 1,055 draw
+80 ms without camera motion, its allocation updates. While the camera moves,
+Global draws the shape so that branches outside the previous view can appear
+immediately. Focus keeps the original 12-byte base-particle buffer.
+A draw table uses at most 82.5 KiB. At most 1,055 draw
 ranges keep every buffer index below N, including at 100M particles. Focus adds
 one affine transform per drawn point and more draw calls; this is a quality tradeoff,
 not a claim of faster rendering.
@@ -139,12 +150,12 @@ arbitrary-precision fractals or make hidden surfaces visible. At 100M particles 
 normal 67M accumulation target still gives one batch, but view focusing can now
 redistribute that batch when the camera changes.
 
-Open `?profile=1` to enable optional GPU timestamps, sampled every 30 frames.
+Open `?profile=1` to enable optional GPU timestamps, sampled every 30 submitted frames.
 `window.__app.engine.profiler.latest` contains timings by pass and their sum.
-The displayed **GPU passes** value excludes copies and gaps between passes; it
-is not total frame latency. Unsupported adapters render normally without timings.
+The displayed **GPU passes** value excludes buffer clears, copies and gaps
+between passes. Unsupported adapters render normally without timings.
 Readbacks are asynchronous and bounded; a busy profiling ring skips a sample.
-FPS uses actual wall time, independently of the simulation timestep clamp.
+FPS counts submitted frames over actual wall time, independently of the simulation timestep clamp.
 
 For repeatable tests, URL parameters can set `particles` (64–100M), `accum`
 (target base samples, 64–1,073,741,824), and `grid` (16, 32, 64, or 128).

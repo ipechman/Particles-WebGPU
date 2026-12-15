@@ -87,7 +87,15 @@ export async function runViewChecks({ page, check, settled, screenshot, slider, 
     await page.evaluate(() => { window.__app.camera.target = [1000, 1000, 1000]; });
     await settled();
     assert.equal(await page.evaluate(() => window.__app.engine._viewPlan.leaves.length), 0);
-    await page.evaluate(() => { const c = window.__app.camera; c.target = [0, 0, 0]; c.distance = 4.5; });
+    const returning = await page.evaluate(async () => {
+      const { camera, engine } = window.__app;
+      camera.target = [0, 0, 0];
+      camera.distance = 4.5;
+      await new Promise(requestAnimationFrame);
+      return { pending: engine._viewPending, active: engine._viewActive, mode: engine.frameMode };
+    });
+    assert.deepEqual(returning, { pending: true, active: false, mode: "redraw" },
+      "The first drag back must use Global while the old Focus plan has zero draws");
     await settled();
     assert.equal(await page.evaluate(() => window.__app.engine._viewActive), true);
     await screenshot("focused-return-overview");

@@ -123,7 +123,7 @@ async function renderDiagnostics() {
       encoder.copyBufferToBuffer(packed, 0, metadata, 0, 176);
       encoder.copyBufferToBuffer(e.positionsBuf, 0, metadata, 176, 144);
       encoder.copyTextureToBuffer({ texture: e.sceneTexs[front] }, { buffer: textureReadback, bytesPerRow: rowBytes }, [width, height, 1]);
-      e._fullscreen(encoder, e.pipe.present, e.kuwaharaEnabled ? e.bgPresentKuw
+      e._fullscreen(encoder, e.pipe.present, e.kuwaharaEnabled ? e._kuw.present
         : e.displayMode === "detail" ? e.bgPresentDetail : e.bgPresentScene[front], presentTexture.createView());
       encoder.copyTextureToBuffer({ texture: presentTexture }, { buffer: presentReadback, bytesPerRow: presentRowBytes }, [width, height, 1]);
       d.queue.submit([encoder.finish()]);
@@ -496,6 +496,7 @@ try {
   });
 
   await check("bloom and Kuwahara toggles invalidate cached effects", async () => {
+    assert.equal(await page.evaluate(() => Boolean(window.__app.engine._kuw)), false);
     await slider("bloom", 0);
     await settled();
     const off = await screenshot("bloom-off");
@@ -512,7 +513,14 @@ try {
     await settled();
     assert.ok((await state()).postStats.kuwahara > before.kuwahara);
     const filtered = await screenshot("kuwahara-on");
-    assert.notEqual(filtered.hash, off.hash, "Effect toggles must change the image");
+    await page.locator("#kuwahara").uncheck();
+    await settled();
+    assert.equal(await page.evaluate(() => window.__app.engine._kuw), null);
+    assert.notEqual(filtered.hash, (await screenshot("kuwahara-disabled")).hash);
+    await page.locator("#kuwahara").check();
+    await settled();
+    assert.equal(filtered.hash, (await screenshot("kuwahara-reenabled")).hash,
+      "Recreating the filter targets must reproduce the cached image");
     await slider("kuwSize", 6);
     await slider("kuwSharp", 4);
     await settled();
@@ -521,18 +529,40 @@ try {
     await screenshot("kuwahara-off");
   });
 
-  await check("idle frames reuse bloom and Kuwahara results", async () => {
+  await check("idle frames leave the canvas unchanged without submitting GPU work", async () => {
     await page.locator("#kuwahara").check();
     const before = await settled();
-    await page.evaluate(async () => {
-      for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
-      await window.__app.engine.device.queue.onSubmittedWorkDone();
+    const calls = await page.evaluate(async () => {
+      const { device, ctx } = window.__app.engine;
+      const calls = [];
+      const methods = [[device.queue, "submit"], [device.queue, "writeBuffer"], [ctx, "getCurrentTexture"]];
+      for (const [obj, name] of methods) {
+        const original = obj[name];
+        obj[name] = function (...args) { calls.push(name); return original.apply(this, args); };
+      }
+      try {
+        for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+        return calls;
+      } finally {
+        for (const [obj, name] of methods) delete obj[name];
+      }
     });
+    assert.deepEqual(calls, []);
     const after = await state();
     assert.equal(after.mode, "idle");
     assert.equal(after.revision, before.revision);
     assert.deepEqual(after.postStats, before.postStats, "Idle frames must not rerun cached post chains");
+    await page.waitForFunction(() => document.getElementById("fps").textContent.startsWith("Idle"));
+    await page.setViewportSize({ width: 672, height: 504 });
+    await settled();
+    assert.deepEqual(await page.evaluate(() => {
+      const { tensor, output } = window.__app.engine._kuw;
+      return [tensor.width, tensor.height, output.width, output.height];
+    }), [672, 504, 672, 504]);
+    await screenshot("kuwahara-resized");
     await page.locator("#kuwahara").uncheck();
+    await page.setViewportSize({ width: 640, height: 480 });
+    await settled();
   });
 
   await check("hidden accumulation batches reuse the visible post result", async () => {

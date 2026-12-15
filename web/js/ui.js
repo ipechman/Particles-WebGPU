@@ -331,9 +331,10 @@ export function buildUI(engine, blender, camera) {
   return {
     updateStatus() {
       const target = engine._accumBatchTarget();
-      refinement.disabled = target === 1;
+      const singlePass = target === 1;
+      if (refinement.disabled !== singlePass) refinement.disabled = singlePass;
       let progress;
-      if (target === 1) progress = "Single pass · choose 2+ passes to refine";
+      if (singlePass) progress = "Single pass · choose 2+ passes to refine";
       else if (blender.animate && engine.frameMode === "compute") progress = "Waiting for a steady shape · selecting refinement pauses morphing";
       else if (engine._accumCount < target) progress = `Refining ${engine._accumCount} / ${target} passes`;
       else progress = `Complete · ${target} passes`;
@@ -352,10 +353,12 @@ export function buildUI(engine, blender, camera) {
       // Accumulated batches multiply the points actually baked into the frame.
       const perBatch = engine._viewActive ? engine.viewStats.vertices : engine.particlesPerBatch * blender.getTransformCount();
       const pts = perBatch * Math.max(1, engine._accumCount);
-      fpsEl.textContent = `${fps.toFixed(0)} fps · ${pts.toLocaleString()} pts`;
-      if (engine.samplingMode === "view") fpsEl.textContent += engine._viewActive ? " · view focused" : " · global";
+      const rate = fps === 0 ? "Idle" : `${fps.toFixed(0)} fps`;
+      let status = `${rate} · ${pts.toLocaleString()} pts`;
+      if (engine.samplingMode === "view") status += engine._viewActive ? " · view focused" : " · global";
       const timing = engine.profiler?.latest;
-      if (timing) fpsEl.textContent += ` · GPU passes ${timing.totalMs.toFixed(1)} ms`;
+      if (timing && fps > 0) status += ` · GPU passes ${timing.totalMs.toFixed(1)} ms`;
+      if (fpsEl.textContent !== status) fpsEl.textContent = status;
     },
   };
 }

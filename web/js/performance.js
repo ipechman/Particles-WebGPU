@@ -16,10 +16,10 @@ export function lightingSchedule(particles, budget) {
 
 export class FrameRate {
   constructor() { this.seconds = 0; this.frames = 0; }
-  update(seconds) {
+  update(seconds, submitted = true) {
     if (!Number.isFinite(seconds) || seconds <= 0) return null;
     this.seconds += seconds;
-    this.frames++;
+    if (submitted) this.frames++;
     if (this.seconds < 0.5) return null;
     const fps = this.frames / this.seconds;
     this.seconds = 0;

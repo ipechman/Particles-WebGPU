@@ -36,6 +36,9 @@ test("FPS uses wall time even below 20fps and ignores invalid intervals", () => 
   assert.equal(metric.update(0.25), null);
   assert.equal(metric.update(0.25), 4);
   assert.equal(metric.update(1), 1);
+  assert.equal(metric.update(0.5, false), 0, "An idle loop submits no frames");
+  assert.equal(metric.update(0.25, false), null);
+  assert.equal(metric.update(0.25, true), 2, "Idle time counts toward the measurement interval");
 });
 
 test("explicit refinement works at 100M where Auto and both methods otherwise run one pass", () => {
@@ -60,7 +63,12 @@ function postHarness() {
   e.displayMode = "classic";
   e._front = 0; e._fbW = 640; e._fbH = 480;
   e.pipe = Object.fromEntries(["kuwStructure", "kuwBlurH", "kuwAniso", "kuwFilter", "prefilter", "blur", "present"].map(k => [k, k]));
-  e.bgKuwStructure = e.bgKuwFilter = e.bgPreFromScene = e.bgPresentScene = [{}, {}];
+  e.bgPreFromScene = e.bgPresentScene = e.bgDetail = [{}, {}];
+  e._detailCamera = [0.1, 100, 0.002];
+  e.device = { queue: { writeBuffer() {} } };
+  e._createKuwahara = () => ({
+    scene: [{}, {}], detail: {}, tensor: { destroy() {} }, output: { destroy() {} },
+  });
   e.ctx = { getCurrentTexture: () => ({ createView: () => ({}) }) };
   e.calls = [];
   e._fullscreen = (_, pipe) => e.calls.push(pipe);
@@ -72,14 +80,33 @@ test("unchanged fronts reuse bloom, while intensity-only edits still composite",
   e._encodePost({});
   assert.equal(e.calls.length, 8);
   e.calls = []; e._encodePost({});
-  assert.deepEqual(e.calls, ["present"]);
+  assert.deepEqual(e.calls, []);
   e.bloomIntensity = 0; e._encodePost({});
   e.bloomIntensity = 3; e._encodePost({});
+  assert.deepEqual(e.calls, ["present", "present"]);
   assert.equal(e.postStats.bloom, 1);
   e.sceneRevision++; e._front = 1; e._encodePost({});
   assert.equal(e.postStats.bloom, 2);
   e.bloomSpread++; e._encodePost({});
   assert.equal(e.postStats.bloom, 3);
+});
+
+test("only changes to visible effects wake the display", () => {
+  const e = postHarness();
+  e.bloomIntensity = 0;
+  e._encodePost({});
+  e.calls = [];
+  e.bloomThreshold++;
+  e.kuwaharaSharpness++;
+  e.exposure++;
+  e.detailStrength++;
+  e._encodePost({});
+  assert.deepEqual(e.calls, []);
+  e.pipe.detail = "detail";
+  e.displayMode = "detail"; e._encodePost({});
+  e.exposure++; e._encodePost({});
+  e.detailStrength++; e._encodePost({});
+  assert.deepEqual(e.calls, ["detail", "present", "present", "detail", "present"]);
 });
 
 test("Kuwahara, resize, and disabled-effect edits invalidate only dependent cached results", () => {
@@ -99,16 +126,44 @@ test("Kuwahara, resize, and disabled-effect edits invalidate only dependent cach
   assert.deepEqual(e.postStats, { kuwahara: 3, bloom: 5 });
 });
 
-test("frame state resets on geometry changes and retains unique counters across camera redraws", () => {
-  const e = new Engine({});
+function frameHarness() {
+  const e = postHarness();
+  e.displayMode = "detail";
   e.transformData = new Float32Array(512); e.maxComputeDim = 65535;
-  e._front = 0; e._fbW = 640; e._fbH = 480;
   e.sceneTexs = [{}, {}]; e.depthTexs = [{}, {}];
-  e.device = { queue: { writeBuffer() {}, submit() {} }, createCommandEncoder: () => ({ copyTextureToTexture() {}, finish() {} }) };
+  e.device.queue.submit = () => {};
+  e.device.createCommandEncoder = () => ({ copyTextureToTexture() {}, copyBufferToBuffer() {}, finish() {} });
   e.profiler = { beginFrame() {}, finishFrame() {}, afterSubmit() {} };
-  e.pipe = { combine: {} };
-  e._ensureSizes = e.resize = e._writePostUniforms = e._encodePost = e._encodeFit = e._encodeVoxelize = e._encodeRender = e._dispatch = e._encodeIterate = () => {};
-  e._writeUniforms = (_, __, mode) => { e.uniformMode = mode; };
+  e.pipe.combine = {};
+  e.pipe.detail = "detail";
+  e._ensureSizes = e.resize = e._encodeFit = e._encodeVoxelize = e._encodeRender = e._dispatch = e._encodeIterate = () => {};
+  e._buildRenderUniform = () => new ArrayBuffer(224);
+  e.uChaosCPU = new ArrayBuffer(544);
+  return e;
+}
+
+test("Focus waits for steady geometry, then reads the fit even after a single pass", () => {
+  const e = frameHarness();
+  e.samplingMode = "view";
+  e.refinementPasses = 1;
+  e.fitReadback = {};
+  const revisions = [];
+  e._readFit = revision => revisions.push(revision);
+  const blender = { animate: true, getTransformCount: () => 3, packMatrices() {} };
+  e.frame(blender, {});
+  e.transformData[0]++;
+  e.frame(blender, {});
+  assert.deepEqual(revisions, []);
+  blender.animate = false;
+  assert.equal(e.frame(blender, {}), true);
+  assert.equal(e.frameMode, "idle");
+  assert.deepEqual(revisions, [2]);
+  assert.equal(e.frame(blender, {}), false, "Pending readback must not trigger repeated submissions");
+  assert.equal(e.calls.filter(pass => pass === "present").length, 2);
+});
+
+test("frame state resets on geometry changes and retains unique counters across camera redraws", () => {
+  const e = frameHarness();
   let view = 0;
   e._buildRenderUniform = () => { const u = new ArrayBuffer(224); new Uint32Array(u)[0] = view; return u; };
   const blender = { getTransformCount: () => 3, packMatrices() {} };
@@ -119,6 +174,7 @@ test("frame state resets on geometry changes and retains unique counters across 
   assert.equal(e.frameMode, "accumulate");
   assert.equal(e._batchSeed, 1);
   assert.equal(e.sceneRevision, 1);
+  assert.equal(e.calls.filter(pass => pass === "present").length, 1);
   view++; e.frame(blender, {});
   assert.equal(e.frameMode, "redraw");
   e.frame(blender, {});
@@ -126,7 +182,10 @@ test("frame state resets on geometry changes and retains unique counters across 
   for (let i = 0; i < 12; i++) e.frame(blender, {});
   assert.equal(e.frameMode, "idle");
   const version = e.sceneRevision;
-  e.frame(blender, {});
+  assert.equal(e.frame(blender, {}), false, "A settled frame skips GPU submission");
+  e.exposure++;
+  assert.equal(e.frame(blender, {}), true, "Post-only edits still submit");
+  assert.equal(e.frame(blender, {}), false);
   assert.equal(e.sceneRevision, version);
   e.lightingParticleBudget = 524288; e.frame(blender, {});
   assert.equal(e.frameMode, "compute");
@@ -138,18 +197,10 @@ test("frame state resets on geometry changes and retains unique counters across 
 });
 
 test("changing the pass budget at 100M restarts image accumulation and runs the selected method", () => {
-  const e = new Engine({});
-  e.particlesPerBatch = 100000000; e.maxComputeDim = 65535;
-  e.transformData = new Float32Array(512); e.uChaosCPU = new ArrayBuffer(544);
-  e._front = 0; e._fbW = 640; e._fbH = 480;
-  e.sceneTexs = [{}, {}]; e.depthTexs = [{}, {}];
-  e.device = { queue: { writeBuffer() {}, submit() {} }, createCommandEncoder: () => ({ copyTextureToTexture() {}, finish() {} }) };
-  e.profiler = { beginFrame() {}, finishFrame() {}, afterSubmit() {} };
-  e.pipe = { combine: {} };
-  e._ensureSizes = e.resize = e._writePostUniforms = e._encodePost = e._encodeFit = e._encodeVoxelize = e._encodeRender = e._dispatch = () => {};
+  const e = frameHarness();
+  e.particlesPerBatch = 100000000;
   const iterations = [];
   e._encodeIterate = () => iterations.push(Array.from(new Uint32Array(e.uChaosCPU, 0, 8)));
-  e._buildRenderUniform = () => new ArrayBuffer(224);
   const blender = { getTransformCount: () => 3, packMatrices() {} };
   // Execute the production frame scheduler and uniform writer without GPU
   // allocation. This verifies 100M control semantics, not 100M GPU throughput.

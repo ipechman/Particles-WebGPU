@@ -86,7 +86,7 @@ export class Engine {
 
     // Cache for skipping the attractor/voxel/occlusion recompute when the
     // transforms (and the params they depend on) haven't changed since the last
-    // computed frame. The render + post passes still run every frame.
+    // computed frame.
     // Progressive accumulation: while the shape, camera and render params are
     // all unchanged, additional chaos batches are baked into the hidden back
     // scene buffer (one per frame), multiplying effective detail. The batch
@@ -96,8 +96,7 @@ export class Engine {
     // Fast refinement advances existing chains; Independent restarts each batch.
     // The front/back buffers swap at geometric checkpoints (4, 16, 64, 256
     // batches), each presenting a complete stable set. Once the budget is
-    // reached the points pass is skipped entirely, so a fully idle frame
-    // costs only the post chain.
+    // reached the canvas keeps its last image until something changes.
     this.accumTargetPoints = 1 << 26; // ~67M effective points at rest
     this._accumCount = 0;      // batches baked into the current cycle
     this._accumCheckpoint = 4; // batch count at which front/back swap next
@@ -290,7 +289,6 @@ export class Engine {
       reduceBounds: comp("reduce", "reduceBounds", this.pl.reduce),
       fit: comp("fit", "fit", this.pl.fit),
       combine: comp("combine", "combine", this.pl.combine),
-      clearGrids: comp("voxelize", "clearGrids", this.pl.grid),
       voxelize: comp("voxelize", "voxelize", this.pl.grid),
       occlusion: comp("voxelize", "occlusion", this.pl.grid),
     };
@@ -564,7 +562,8 @@ export class Engine {
 
     for (const t of this.depthTexs ?? []) t?.destroy();
     for (const t of this.sceneTexs ?? []) t?.destroy();
-    for (const t of [this.kuwaharaTex, this.bloomA, this.bloomB, this.tensorA, this.tensorB, this.detailTex]) t?.destroy();
+    for (const t of [this.bloomA, this.bloomB, this.detailTex]) t?.destroy();
+    this._releaseKuwahara();
 
     this.depthTexs = [0, 1].map((i) =>
       d.createTexture({ size: [w, h], format: "depth24plus", usage: RT | CP, label: `depth${i}` }));
@@ -574,73 +573,82 @@ export class Engine {
     this.sceneViews = this.sceneTexs.map((t) => t.createView());
     this._front = 0;
 
-    this.kuwaharaTex = d.createTexture({ size: [w, h], format: SCENE_FORMAT, usage: RT, label: "kuwaharaTex" });
     this.detailTex = d.createTexture({ size: [w, h], format: SCENE_FORMAT, usage: RT, label: "detailTex" });
     this.detailView = this.detailTex.createView();
     this.bloomA = d.createTexture({ size: [hw, hh], format: SCENE_FORMAT, usage: RT, label: "bloomA" });
     this.bloomB = d.createTexture({ size: [hw, hh], format: SCENE_FORMAT, usage: RT, label: "bloomB" });
-    // Full-res scratch for the anisotropic Kuwahara structure tensor / flow map.
-    this.tensorA = d.createTexture({ size: [w, h], format: SCENE_FORMAT, usage: RT, label: "tensorA" });
-    this.tensorB = d.createTexture({ size: [w, h], format: SCENE_FORMAT, usage: RT, label: "tensorB" });
-
-    this.kuwaharaView = this.kuwaharaTex.createView();
     this.bloomAView = this.bloomA.createView();
     this.bloomBView = this.bloomB.createView();
-    this.tensorAView = this.tensorA.createView();
-    this.tensorBView = this.tensorB.createView();
 
-    const postBG = (tex, ubo) =>
-      d.createBindGroup({
-        layout: this.bgl.post,
-        entries: [
-          { binding: 0, resource: this.sampler },
-          { binding: 1, resource: tex },
-          { binding: 2, resource: { buffer: ubo } },
-        ],
-      });
-    const presentBG = (sceneView) =>
-      d.createBindGroup({
-        layout: this.bgl.present,
-        entries: [
-          { binding: 0, resource: this.sampler },
-          { binding: 1, resource: sceneView },
-          { binding: 2, resource: this.bloomAView },
-          { binding: 3, resource: { buffer: this.uPresent } },
-        ],
-      });
-
-    // Bloom prefilter reads whichever image is the post-Kuwahara result; blur
-    // ping-pongs between the two half-res targets. Bind groups that read the
-    // scene exist per scene buffer (post always reads the front one).
-    this.bgPreFromScene = this.sceneViews.map((v) => postBG(v, this.uPre));
-    this.bgPreFromKuw = postBG(this.kuwaharaView, this.uPre);
-    this.bgPreFromDetail = postBG(this.detailView, this.uPre);
-    this.bgBlurH = postBG(this.bloomAView, this.uBlurH);
-    this.bgBlurV = postBG(this.bloomBView, this.uBlurV);
-    this.bgPresentScene = this.sceneViews.map((v) => presentBG(v));
-    this.bgPresentKuw = presentBG(this.kuwaharaView);
-    this.bgPresentDetail = presentBG(this.detailView);
+    // Post always reads the front scene buffer. Bloom ping-pongs between
+    // the two half-resolution targets.
+    this.bgPreFromScene = this.sceneViews.map((v) => this._postBG(v, this.uPre));
+    this.bgPreFromDetail = this._postBG(this.detailView, this.uPre);
+    this.bgBlurH = this._postBG(this.bloomAView, this.uBlurH);
+    this.bgBlurV = this._postBG(this.bloomBView, this.uBlurV);
+    this.bgPresentScene = this.sceneViews.map((v) => this._presentBG(v));
+    this.bgPresentDetail = this._presentBG(this.detailView);
     this.bgDetail = this.sceneViews.map((scene, i) => d.createBindGroup({ layout: this.bgl.detail, entries: [
       { binding: 0, resource: scene }, { binding: 1, resource: this.depthViews[i] },
       { binding: 2, resource: { buffer: this.uDetail } },
     ] }));
+  }
 
-    // Anisotropic Kuwahara passes (binding 1 is unused by the first three).
-    const kuwBG = (a, b) =>
-      d.createBindGroup({
-        layout: this.bgl.kuw,
-        entries: [
-          { binding: 0, resource: a },
-          { binding: 1, resource: b },
-          { binding: 2, resource: { buffer: this.uKuw } },
-        ],
-      });
-    this.bgKuwStructure = this.sceneViews.map((v) => kuwBG(v, v));                  // scene -> tensorA
-    this.bgKuwBlurH = kuwBG(this.tensorAView, this.tensorAView);                    // tensorA -> tensorB
-    this.bgKuwAniso = kuwBG(this.tensorBView, this.tensorBView);                    // tensorB -> tensorA (flow map)
-    this.bgKuwFilter = this.sceneViews.map((v) => kuwBG(v, this.tensorAView));      // scene + flow map -> kuwaharaTex
-    this.bgKuwStructureDetail = kuwBG(this.detailView, this.detailView);
-    this.bgKuwFilterDetail = kuwBG(this.detailView, this.tensorAView);
+  _postBG(tex, ubo) {
+    return this.device.createBindGroup({
+      layout: this.bgl.post,
+      entries: [
+        { binding: 0, resource: this.sampler },
+        { binding: 1, resource: tex },
+        { binding: 2, resource: { buffer: ubo } },
+      ],
+    });
+  }
+
+  _presentBG(sceneView) {
+    return this.device.createBindGroup({
+      layout: this.bgl.present,
+      entries: [
+        { binding: 0, resource: this.sampler },
+        { binding: 1, resource: sceneView },
+        { binding: 2, resource: this.bloomAView },
+        { binding: 3, resource: { buffer: this.uPresent } },
+      ],
+    });
+  }
+
+  _releaseKuwahara() {
+    if (!this._kuw) return;
+    this._kuw.tensor.destroy();
+    this._kuw.output.destroy();
+    this._kuw = null;
+    this._cachedKuwKey = null;
+  }
+
+  _createKuwahara() {
+    // The four passes alternate targets: structure -> blur -> flow -> color.
+    // Once flow is ready, the blur target can hold the final filtered image.
+    const texture = (label) => this.device.createTexture({
+      size: [this._fbW, this._fbH], format: SCENE_FORMAT, label,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const tensor = texture("kuwaharaTensor"), output = texture("kuwaharaOutput");
+    const tensorView = tensor.createView(), outputView = output.createView();
+    const group = (a, b = a) => this.device.createBindGroup({
+      layout: this.bgl.kuw,
+      entries: [
+        { binding: 0, resource: a },
+        { binding: 1, resource: b },
+        { binding: 2, resource: { buffer: this.uKuw } },
+      ],
+    });
+    const source = (view) => ({ structure: group(view), filter: group(view, tensorView) });
+    return {
+      tensor, output, tensorView, outputView,
+      scene: this.sceneViews.map(source), detail: source(this.detailView),
+      blur: group(tensorView), flow: group(outputView),
+      prefilter: this._postBG(outputView, this.uPre), present: this._presentBG(outputView),
+    };
   }
 
   // ---- the per-frame pipeline --------------------------------------------
@@ -649,7 +657,7 @@ export class Engine {
     this.resize();
 
     const transformCount = blender.getTransformCount();
-    if (transformCount < 1) return;
+    if (transformCount < 1) return false;
 
     // Pack the blended affine matrices and decide whether the attractor / voxel
     // / occlusion / fit results would actually differ from last frame.
@@ -694,12 +702,16 @@ export class Engine {
       mode = "accumulate"; // bake one more batch into the hidden back buffer
       this._batchSeed = this._nextBatchSeed++;
     } else {
-      mode = "idle"; // front holds the final accumulated image: post/present only
+      mode = "idle"; // The front is complete. Effects and Focus can still change.
     }
 
     this.frameMode = mode;
+    // An untouched WebGPU canvas retains its last presentation. Keep checking
+    // the CPU state above so camera input and asynchronous Focus still wake it.
+    const idleKeys = mode === "idle" ? this._postKeys() : null;
+    if (idleKeys && idleKeys.present === this._cachedPresentKey && !this._needsFitReadback()) return false;
+
     this._writeUniforms(s, rb, mode);
-    this._writePostUniforms();
 
     const enc = this.device.createCommandEncoder();
     this.profiler.beginFrame();
@@ -745,12 +757,15 @@ export class Engine {
         this._accumCheckpoint = Math.min(this._accumCheckpoint * 4, accumTarget);
       }
     }
-    this._encodePost(enc);
-    const fitRevision = this._encodeFitReadback(enc);
+    // Hidden batches may have left the front unchanged.
+    this._encodePost(enc, idleKeys ?? this._postKeys());
+    // A moving shape would invalidate this readback on the next frame.
+    const fitRevision = recompute && blender.animate ? null : this._encodeFitReadback(enc);
     this.profiler.finishFrame(enc);
     this.device.queue.submit([enc.finish()]);
     this.profiler.afterSubmit();
     if (fitRevision !== null) this._readFit(fitRevision);
+    return true;
   }
 
   _updateViewPlan(rb, count) {
@@ -775,7 +790,14 @@ export class Engine {
     // Reallocate the drawing budget after the view has been still briefly.
     // Both samplers retain the same base cloud, fit, and lighting.
     this._viewPending = performance.now() - this._viewChangedAt < 80;
-    if (this._viewPending) return false;
+    if (this._viewPending) {
+      // A previous camera may have culled branches now in view, or even
+      // the entire shape. Draw Global until the new allocation is ready.
+      this._viewKey = null;
+      this._viewActive = false;
+      this.viewStats = { active: false, reason: "camera moving" };
+      return previous;
+    }
     this._viewKey = key;
     const start = performance.now();
     const matrices = Array.from({ length: count }, (_, i) => this.transformData.slice(i * 16, i * 16 + 16));
@@ -800,8 +822,12 @@ export class Engine {
     return previous || plan.active;
   }
 
+  _needsFitReadback() {
+    return this.samplingMode === "view" && !this._fitCPU && !this._fitPending && this.fitReadback && !this._fitReadbackFailed;
+  }
+
   _encodeFitReadback(enc) {
-    if (this.samplingMode !== "view" || this._fitCPU || this._fitPending || !this.fitReadback || this._fitReadbackFailed) return null;
+    if (!this._needsFitReadback()) return null;
     this._fitPending = true;
     enc.copyBufferToBuffer(this.finalTransformBuf, 0, this.fitReadback, 0, 64);
     return this._fitRevision;
@@ -1039,9 +1065,9 @@ export class Engine {
   }
 
   _encodeVoxelize(enc) {
-    const vGroups = Math.ceil(this.voxelCount / WG); // voxel grid stays within the 1D cap
     const vd = this._dims(lightingSchedule(this.particlesPerBatch, this.lightingParticleBudget).count);
-    this._dispatch(enc, this.pipe.clearGrids, this.bgGrid, vGroups);
+    // Reset occupancy before any particles mark it. AO overwrites every texel.
+    enc.clearBuffer(this.voxelGrid);
     this._dispatch(enc, this.pipe.voxelize, this.bgGrid, [vd.x, vd.y]);
     const dim = this.voxelGridDim;
     this._dispatch(enc, this.pipe.occlusion, this.bgGrid,
@@ -1094,76 +1120,84 @@ export class Engine {
     p.end();
   }
 
-  _writePostUniforms() {
+  // Each key includes its active inputs. Exposure and bloom intensity only
+  // affect presentation, so editing them can reuse all intermediate images.
+  _postKeys() {
+    const scene = `${this.sceneRevision}:${this._fbW}:${this._fbH}`;
+    const detail = this.displayMode === "detail" ? `${scene}:detail:${this.detailStrength}` : null;
+    const kuw = this.kuwaharaEnabled ? [
+      detail ?? scene, "kuw", this.kuwaharaKernelSize, this.kuwaharaSharpness,
+      this.kuwaharaAlpha, this.kuwaharaZeroCrossing, this.kuwaharaBlurRadius,
+    ].join(":") : null;
+    const source = kuw ?? detail ?? scene;
+    const bloom = this.bloomIntensity > 0 ? [
+      source, "bloom", this.bloomThreshold, this.bloomSpread, this.bloomIterations,
+    ].join(":") : null;
+    const present = `${bloom ?? source}:present:${this.bloomIntensity}:${detail ? this.exposure : 1}`;
+    return { detail, kuw, bloom, present };
+  }
+
+  _writeBloomUniforms() {
     const q = this.device.queue;
     const tx = 1 / this._fbW;
     const ty = 1 / this._fbH;
     const htx = 1 / Math.max(1, this._fbW >> 1);
     const hty = 1 / Math.max(1, this._fbH >> 1);
-
-    // KuwParams = { kernelSize, q, alpha, zeroCrossing, blurRadius, ... }
-    q.writeBuffer(this.uKuw, 0, new Float32Array([
-      this.kuwaharaKernelSize, this.kuwaharaSharpness, this.kuwaharaAlpha,
-      this.kuwaharaZeroCrossing, this.kuwaharaBlurRadius, 0, 0, 0,
-    ]));
-    // PostParams = { p0: vec4 (texel.xy, radius/threshold, -), p1: vec4 (dir.xy, spread, -) }
     q.writeBuffer(this.uPre, 0, new Float32Array([tx, ty, this.bloomThreshold, 0, 0, 0, 0, 0]));
     q.writeBuffer(this.uBlurH, 0, new Float32Array([htx, hty, 0, 0, 1, 0, this.bloomSpread, 0]));
     q.writeBuffer(this.uBlurV, 0, new Float32Array([htx, hty, 0, 0, 0, 1, this.bloomSpread, 0]));
-    q.writeBuffer(this.uPresent, 0, new Float32Array([
-      this.bloomIntensity, Number(this.displayMode === "detail"), this.exposure, 0, 0, 0, 0, 0,
-    ]));
-    q.writeBuffer(this.uDetail, 0, new Float32Array([
-      ...(this._detailCamera ?? [0.01, 100, 0.002]), this.detailStrength, 0, 0, 0, 0,
-    ]));
   }
 
-  _encodePost(enc) {
-    // Post always reads the FRONT scene buffer; accumulation renders into the
-    // back one, so partially accumulated frames are never visible.
+  _encodePost(enc, keys = this._postKeys()) {
+    if (keys.present === this._cachedPresentKey) return;
     const f = this._front;
-    let sceneKey = `${this.sceneRevision}:${this._fbW}:${this._fbH}`;
-    const useDetail = this.displayMode === "detail";
-    if (useDetail) {
-      sceneKey += `:detail:${this.detailStrength}`;
-      if (this._cachedDetailKey !== sceneKey) {
-        this._fullscreen(enc, this.pipe.detail, this.bgDetail[f], this.detailView, "detail");
-        this._cachedDetailKey = sceneKey;
-        this.postStats.detail = (this.postStats.detail ?? 0) + 1;
+    const q = this.device.queue;
+    if (keys.detail && this._cachedDetailKey !== keys.detail) {
+      q.writeBuffer(this.uDetail, 0, new Float32Array([...this._detailCamera, this.detailStrength, 0, 0, 0, 0]));
+      this._fullscreen(enc, this.pipe.detail, this.bgDetail[f], this.detailView, "detail");
+      this._cachedDetailKey = keys.detail;
+      this.postStats.detail = (this.postStats.detail ?? 0) + 1;
+    }
+
+    let prefilter = keys.detail ? this.bgPreFromDetail : this.bgPreFromScene[f];
+    let present = keys.detail ? this.bgPresentDetail : this.bgPresentScene[f];
+    if (keys.kuw) {
+      const k = this._kuw ??= this._createKuwahara();
+      if (this._cachedKuwKey !== keys.kuw) {
+        q.writeBuffer(this.uKuw, 0, new Float32Array([
+          this.kuwaharaKernelSize, this.kuwaharaSharpness, this.kuwaharaAlpha,
+          this.kuwaharaZeroCrossing, this.kuwaharaBlurRadius, 0, 0, 0,
+        ]));
+        const source = keys.detail ? k.detail : k.scene[f];
+        this._fullscreen(enc, this.pipe.kuwStructure, source.structure, k.tensorView);
+        this._fullscreen(enc, this.pipe.kuwBlurH, k.blur, k.outputView);
+        this._fullscreen(enc, this.pipe.kuwAniso, k.flow, k.tensorView);
+        this._fullscreen(enc, this.pipe.kuwFilter, source.filter, k.outputView);
+        this._cachedKuwKey = keys.kuw;
+        this.postStats.kuwahara++;
       }
+      prefilter = k.prefilter;
+      present = k.present;
+    } else {
+      this._releaseKuwahara();
     }
 
-    // 1) Optional anisotropic Kuwahara filter (4 passes -> kuwaharaTex).
-    const useKuwahara = this.kuwaharaEnabled;
-    const kuwKey = JSON.stringify([sceneKey, this.kuwaharaKernelSize, this.kuwaharaSharpness,
-      this.kuwaharaAlpha, this.kuwaharaZeroCrossing, this.kuwaharaBlurRadius]);
-    if (useKuwahara && this._cachedKuwKey !== kuwKey) {
-      this._fullscreen(enc, this.pipe.kuwStructure, useDetail ? this.bgKuwStructureDetail : this.bgKuwStructure[f], this.tensorAView);
-      this._fullscreen(enc, this.pipe.kuwBlurH, this.bgKuwBlurH, this.tensorBView);            // tensorA -> tensorB
-      this._fullscreen(enc, this.pipe.kuwAniso, this.bgKuwAniso, this.tensorAView);            // tensorB -> tensorA (flow map)
-      this._fullscreen(enc, this.pipe.kuwFilter, useDetail ? this.bgKuwFilterDetail : this.bgKuwFilter[f], this.kuwaharaView);
-      this._cachedKuwKey = kuwKey;
-      this.postStats.kuwahara++;
-    }
-    const bgPrefilter = useKuwahara ? this.bgPreFromKuw : useDetail ? this.bgPreFromDetail : this.bgPreFromScene[f];
-    const bgPresent = useKuwahara ? this.bgPresentKuw : useDetail ? this.bgPresentDetail : this.bgPresentScene[f];
-
-    // 2) Optional bloom: bright-pass, then several separable blur iterations
-    //    (each H+V pass widens and softens the glow).
-    const bloomKey = JSON.stringify([useKuwahara ? kuwKey : sceneKey, useKuwahara,
-      this.bloomThreshold, this.bloomSpread, this.bloomIterations]);
-    if (this.bloomIntensity > 0.0001 && this._cachedBloomKey !== bloomKey) {
-      this._fullscreen(enc, this.pipe.prefilter, bgPrefilter, this.bloomAView); // -> bloomA
+    if (keys.bloom && this._cachedBloomKey !== keys.bloom) {
+      this._writeBloomUniforms();
+      this._fullscreen(enc, this.pipe.prefilter, prefilter, this.bloomAView);
       for (let i = 0; i < this.bloomIterations; i++) {
-        this._fullscreen(enc, this.pipe.blur, this.bgBlurH, this.bloomBView);   // A -> B (horizontal)
-        this._fullscreen(enc, this.pipe.blur, this.bgBlurV, this.bloomAView);   // B -> A (vertical)
+        this._fullscreen(enc, this.pipe.blur, this.bgBlurH, this.bloomBView);
+        this._fullscreen(enc, this.pipe.blur, this.bgBlurV, this.bloomAView);
       }
-      this._cachedBloomKey = bloomKey;
+      this._cachedBloomKey = keys.bloom;
       this.postStats.bloom++;
     }
 
-    // 3) Composite to the swap chain.
+    q.writeBuffer(this.uPresent, 0, new Float32Array([
+      this.bloomIntensity, Number(this.displayMode === "detail"), this.exposure, 0, 0, 0, 0, 0,
+    ]));
     const out = this.ctx.getCurrentTexture().createView();
-    this._fullscreen(enc, this.pipe.present, bgPresent, out, "present");
+    this._fullscreen(enc, this.pipe.present, present, out, "present");
+    this._cachedPresentKey = keys.present;
   }
 }
