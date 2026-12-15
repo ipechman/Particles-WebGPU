@@ -308,20 +308,32 @@ export function buildUI(engine, blender, camera) {
 
   // Collapse / hide.
   const ui = $("ui");
-  $("toggle").addEventListener("click", () => ui.classList.toggle("collapsed"));
+  const toggle = $("toggle");
+  const setCollapsed = (collapsed) => {
+    ui.classList.toggle("collapsed", collapsed);
+    toggle.textContent = collapsed ? "+" : "−";
+    toggle.title = collapsed ? "Expand controls" : "Collapse controls";
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+  };
+  // Pick a starting layout once. Rotating the device should keep the user's choice.
+  setCollapsed(window.matchMedia("(max-width: 520px)").matches);
+  toggle.addEventListener("click", () => setCollapsed(!ui.classList.contains("collapsed")));
+  ui.hidden = false;
 
   // Keyboard shortcuts (mirroring the original: space = animate, f = new).
   window.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.defaultPrevented || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.isContentEditable || e.target.matches?.("input, select, textarea")) return;
     if (e.key === " ") {
+      if (e.target.tagName === "BUTTON") return; // Let Space activate the focused button.
       blender.animate = !blender.animate;
       $("animate").checked = blender.animate;
       e.preventDefault();
     } else if (e.key === "f" || e.key === "F") {
       blender.randomizeTarget();
     } else if (e.key === "h" || e.key === "H") {
-      ui.classList.toggle("hidden");
-      $("hint").classList.toggle("hidden");
+      ui.hidden = !ui.hidden;
     }
   });
 
@@ -331,9 +343,10 @@ export function buildUI(engine, blender, camera) {
   return {
     updateStatus() {
       const target = engine._accumBatchTarget();
-      refinement.disabled = target === 1;
+      const singlePass = target === 1;
+      if (refinement.disabled !== singlePass) refinement.disabled = singlePass;
       let progress;
-      if (target === 1) progress = "Single pass · choose 2+ passes to refine";
+      if (singlePass) progress = "Single pass · choose 2+ passes to refine";
       else if (blender.animate && engine.frameMode === "compute") progress = "Waiting for a steady shape · selecting refinement pauses morphing";
       else if (engine._accumCount < target) progress = `Refining ${engine._accumCount} / ${target} passes`;
       else progress = `Complete · ${target} passes`;
@@ -352,10 +365,12 @@ export function buildUI(engine, blender, camera) {
       // Accumulated batches multiply the points actually baked into the frame.
       const perBatch = engine._viewActive ? engine.viewStats.vertices : engine.particlesPerBatch * blender.getTransformCount();
       const pts = perBatch * Math.max(1, engine._accumCount);
-      fpsEl.textContent = `${fps.toFixed(0)} fps · ${pts.toLocaleString()} pts`;
-      if (engine.samplingMode === "view") fpsEl.textContent += engine._viewActive ? " · view focused" : " · global";
+      const rate = fps === 0 ? "Idle" : `${fps.toFixed(0)} fps`;
+      let status = `${rate} · ${pts.toLocaleString()} pts`;
+      if (engine.samplingMode === "view") status += engine._viewActive ? " · view focused" : " · global";
       const timing = engine.profiler?.latest;
-      if (timing) fpsEl.textContent += ` · GPU passes ${timing.totalMs.toFixed(1)} ms`;
+      if (timing && fps > 0) status += ` · GPU passes ${timing.totalMs.toFixed(1)} ms`;
+      if (fpsEl.textContent !== status) fpsEl.textContent = status;
     },
   };
 }

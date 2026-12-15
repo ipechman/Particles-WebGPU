@@ -1,8 +1,7 @@
 // voxelize.wgsl
 // Voxelizes the point cloud into a 3D grid and computes the brute-force
-// ambient-occlusion approximation used for lighting. Ports ClearVoxelBuffer,
-// ClearOcclusion, VoxelizePositions and CalculateOcclusion from
-// UpdateParticles.compute.
+// ambient-occlusion approximation used for lighting. The command encoder
+// clears the occupancy buffer before voxelization.
 
 struct Grid {
   gridSize: u32,
@@ -46,14 +45,6 @@ fn mark(world: vec3<f32>) {
     // atomic. Later passes observe the completed binary occupancy grid.
     atomicStore(&voxelGrid[to1D(vec3<u32>(c))], 1u);
   }
-}
-
-@compute @workgroup_size(64)
-fn clearGrids(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let i = gid.x;
-  if (i >= u.voxelCount) { return; }
-  atomicStore(&voxelGrid[i], 0u);
-  // occlusionTex needs no clear: the occlusion pass writes every voxel.
 }
 
 @compute @workgroup_size(64)

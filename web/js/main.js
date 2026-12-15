@@ -51,10 +51,10 @@ function loop(now) {
   last = now;
 
   blender.update(dt);
-  engine.frame(blender, camera);
+  const submitted = engine.frame(blender, camera);
   ui.updateStatus();
 
-  const fps = frameRate.update(elapsed);
+  const fps = frameRate.update(elapsed, submitted);
   if (fps !== null) ui.setFps(fps);
 
   requestAnimationFrame(loop);

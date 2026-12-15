@@ -3,7 +3,8 @@
   --panel: rgba(18, 18, 22, 0.82);
   --line: rgba(255, 255, 255, 0.08);
   --text: #e8e8ec;
-  --muted: #8a8a92;
+  --muted: #a5a5ae;
+  --panel-width: 276px;
   --accent: #7fd8c4;
   /* Render native widgets (select popups, scrollbars) dark: without this the
      OS draws the dropdown list white while the options inherit light text. */
@@ -41,7 +42,8 @@ html, body {
   position: fixed;
   top: 14px;
   left: 14px;
-  width: 248px;
+  width: var(--panel-width);
+  max-width: calc(100vw - 28px);
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 28px);
@@ -61,36 +63,46 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 14px;
+  gap: 20px;
+  padding: 6px 8px 6px 14px;
   font-weight: 600;
   letter-spacing: 0.2px;
   border-bottom: 1px solid var(--line);
 }
 
 #ui header button {
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text);
   cursor: pointer;
+  font-size: 17px;
   line-height: 1;
+}
+
+#ui :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 #ui .body {
   min-height: 0;
   overflow-y: auto;
-  padding: 10px 14px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #55555d transparent;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 11px;
 }
 
+#ui.collapsed { width: fit-content; }
 #ui.collapsed .body,
 #ui.collapsed footer { display: none; }
 
-#ui.hidden, #hint.hidden { display: none; }
+#ui[hidden], #ui[hidden] + #hint { display: none; }
 
 .row {
   display: flex;
@@ -104,7 +116,8 @@ html, body {
 }
 .row.check { gap: 8px; }
 .row.check span { color: var(--text); }
-.row.colors { gap: 8px; justify-content: space-between; }
+.row:has(#preset) > span { flex-basis: auto; }
+.row.colors { gap: 6px; justify-content: space-between; flex-wrap: wrap; }
 .row.colors label {
   display: flex;
   align-items: center;
@@ -153,12 +166,12 @@ select, input[type="range"], button.full {
 }
 
 select {
-  appearance: none;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 7px;
-  padding: 5px 8px;
+  padding: 5px 6px;
+  cursor: pointer;
 }
 
 /* Fallback for browsers that style the option list directly. */
@@ -196,7 +209,6 @@ input[type="range"] {
   height: 4px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.14);
-  outline: none;
 }
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;
@@ -226,8 +238,15 @@ input[type="range"]::-moz-range-thumb {
 #hint {
   position: fixed;
   bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 14px;
+  right: 14px;
+  margin: auto;
+  width: fit-content;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  pointer-events: none;
   color: var(--muted);
   font-size: 11.5px;
   letter-spacing: 0.3px;
@@ -236,6 +255,12 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 20px;
   z-index: 10;
   white-space: nowrap;
+}
+#hint .touch { display: none; }
+
+@media (pointer: coarse) {
+  #hint .touch { display: inline; }
+  #hint .desktop { display: none; }
 }
 
 #error {
@@ -253,7 +278,13 @@ input[type="range"]::-moz-range-thumb {
 #error p { color: var(--text); margin: 0 0 12px; max-width: 480px; }
 #error small { color: var(--muted); }
 
+/* Keep the hint clear of the panel footer on smaller displays. */
+@media (max-width: 1120px) {
+  #ui:not(.collapsed) + #hint { left: calc(var(--panel-width) + 28px); }
+}
+
 @media (max-width: 520px) {
-  #hint { font-size: 10px; padding: 5px 9px; }
-  #ui { width: calc(100vw - 28px); }
+  #ui:not(.collapsed) { width: calc(100vw - 28px); }
+  #ui:not(.collapsed) + #hint { display: none; }
+  #hint { font-size: 11px; padding: 5px 9px; }
 }

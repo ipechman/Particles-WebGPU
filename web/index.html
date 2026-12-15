@@ -10,12 +10,12 @@
 <body>
   <canvas id="gpu"></canvas>
 
-  <div id="ui">
+  <div id="ui" hidden>
     <header>
       <span>Point Cloud Fractals</span>
-      <button id="toggle" title="Collapse">–</button>
+      <button id="toggle" aria-controls="controls stats"></button>
     </header>
-    <div class="body">
+    <div class="body" id="controls">
       <label class="row">
         <span>Fractal</span>
         <select id="preset"></select>
@@ -167,10 +167,19 @@
         <span id="bloomVal" class="val"></span>
       </label>
     </div>
-    <footer><span id="fps"></span></footer>
+    <footer id="stats"><span id="fps"></span></footer>
   </div>
 
-  <div id="hint">drag · orbit &nbsp;|&nbsp; scroll · zoom &nbsp;|&nbsp; right-drag · pan &nbsp;|&nbsp; space · morph &nbsp;|&nbsp; F · new &nbsp;|&nbsp; H · hide</div>
+  <div id="hint">
+    <span>drag · orbit</span>
+    <span class="desktop">scroll · zoom</span>
+    <span class="desktop">right-drag · pan</span>
+    <span class="touch">pinch · zoom</span>
+    <span class="touch">two fingers · pan</span>
+    <span class="desktop">space · morph</span>
+    <span class="desktop">F · new</span>
+    <span class="desktop">H · hide</span>
+  </div>
 
   <div id="error" class="hidden">
     <div>
