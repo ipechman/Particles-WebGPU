@@ -27,6 +27,9 @@ Needs a WebGPU-capable browser (recent Chrome / Edge / Chromium).
 ## Controls
 
 - **Drag** — orbit · **scroll** — zoom · **right-drag** — pan
+- **Touch** — drag with one finger to orbit, pinch to zoom, or slide two
+  fingers to pan. On screens up to 520 CSS pixels wide the panel starts
+  collapsed. Tap **+** to open it.
 - **Space** — toggle morphing · **F** — randomize target form · **H** — hide UI
 - The panel exposes the fractal preset, transform count, particle count, colors,
   ambient-occlusion strength/falloff, the **morph function** (Lerp Smoothing /
@@ -178,6 +181,8 @@ The browser suite runs the real app in headed Chromium with software WebGPU
 (Xvfb supplies the display in CI). It checks
 WGSL compilation, GPU errors, nonblank rendering, presets/palettes, accumulation,
 camera controls, resizing, lighting, effects, cache invalidation, and profiling.
+It also checks idle queue activity, recreating Kuwahara targets, keyboard
+activation and a narrow touch viewport. Unit tests cover pinch and pan gestures.
 View tests invoke the production vertex-position function on the GPU and compare
 it with independent CPU coordinates, check immediate pause in all morph modes,
 and require Focus to activate in 30 ordinary centered CPU views. The browser suite

@@ -13,6 +13,7 @@ import { batchPoints, fixedPoint, fullDepth, qualityFixtures } from "./helpers/s
 import { dispatchShape } from "../web/js/performance.js";
 import { runViewChecks } from "./helpers/browser-view-checks.mjs";
 import { runRefinementChecks } from "./helpers/browser-refinement-checks.mjs";
+import { runControlsChecks } from "./helpers/browser-controls-checks.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../web");
 const artifacts = resolve(root, "../test-results/browser");
@@ -654,6 +655,7 @@ try {
   });
 
   await runViewChecks({ page, check, settled, screenshot, slider, artifacts });
+  await runControlsChecks({ page, check, settled, artifacts });
 
   await check("unavailable WebGPU presents the existing error screen", async () => {
     const unsupported = await browser.newPage({ viewport: { width: 640, height: 480 } });

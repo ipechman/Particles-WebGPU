@@ -308,20 +308,32 @@ export function buildUI(engine, blender, camera) {
 
   // Collapse / hide.
   const ui = $("ui");
-  $("toggle").addEventListener("click", () => ui.classList.toggle("collapsed"));
+  const toggle = $("toggle");
+  const setCollapsed = (collapsed) => {
+    ui.classList.toggle("collapsed", collapsed);
+    toggle.textContent = collapsed ? "+" : "−";
+    toggle.title = collapsed ? "Expand controls" : "Collapse controls";
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+  };
+  // Pick a starting layout once. Rotating the device should keep the user's choice.
+  setCollapsed(window.matchMedia("(max-width: 520px)").matches);
+  toggle.addEventListener("click", () => setCollapsed(!ui.classList.contains("collapsed")));
+  ui.hidden = false;
 
   // Keyboard shortcuts (mirroring the original: space = animate, f = new).
   window.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.defaultPrevented || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.isContentEditable || e.target.matches?.("input, select, textarea")) return;
     if (e.key === " ") {
+      if (e.target.tagName === "BUTTON") return; // Let Space activate the focused button.
       blender.animate = !blender.animate;
       $("animate").checked = blender.animate;
       e.preventDefault();
     } else if (e.key === "f" || e.key === "F") {
       blender.randomizeTarget();
     } else if (e.key === "h" || e.key === "H") {
-      ui.classList.toggle("hidden");
-      $("hint").classList.toggle("hidden");
+      ui.hidden = !ui.hidden;
     }
   });
 
