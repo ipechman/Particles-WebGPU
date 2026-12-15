@@ -5,30 +5,69 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
+  upload:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    env:
+      ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      artifact_name: ${{ env.ARTIFACT_NAME }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+      - name: Upload web/ as the site root
+        id: upload
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ./web
+
   deploy:
+    needs: upload
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    env:
+      # A deploy-only retry has a new run_attempt but reuses the original upload.
+      ARTIFACT_NAME: ${{ needs.upload.outputs.artifact_name }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload web/ as the site root
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./web
+      - name: Wait for the uploaded site to appear in the artifact list
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.upload.outputs.artifact_id }}
+        shell: bash
+        run: |
+          # Upload can finish before the artifact is discoverable by name.
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$ARTIFACT_NAME"
+          for delay in 0 1 2 4 8 16; do
+            sleep "$delay"
+            if gh api "$endpoint" | jq -e --arg id "$ARTIFACT_ID" '
+              .total_count == 1 and .artifacts[0].expired == false and
+              (.artifacts[0].id | tostring) == $id
+            ' > /dev/null; then
+              exit 0
+            fi
+          done
+          echo "::error::Expected one available artifact named $ARTIFACT_NAME with ID $ARTIFACT_ID"
+          exit 1
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.ARTIFACT_NAME }}
