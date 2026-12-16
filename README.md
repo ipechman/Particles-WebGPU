@@ -8,6 +8,13 @@ solution, and continuously morphs between fractal forms.
 Everything runs in the browser — no Unity, no engine, no build step. Just static
 HTML, JavaScript modules, and WGSL compute/render shaders.
 
+## Native Windows version
+
+The [Windows studio and command-line renderer](native/README.md) use Rust, wgpu
+and WGSL. They run directly on DirectX 12 or Vulkan. Open a saved shape from
+the web app, try progressive Focus and deep zoom, or export a high-resolution
+PNG or OpenEXR. See the [GPU measurements and reproduction steps](native/BENCHMARKS.md).
+
 ![fractal](./Examples/flagship.png)
 ![fractal](./Examples/f17.png)
 

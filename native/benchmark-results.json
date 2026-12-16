@@ -1,0 +1,1527 @@
+{
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "driver": "621.40",
+  "webRevision": "9b9529f",
+  "globalThroughput": {
+    "chrome": {
+      "channel": "chrome",
+      "browser": "159.0.8154.60",
+      "fixture": "procedural-3",
+      "seed": 31047,
+      "particles": 8388608,
+      "cycles": 40,
+      "projectedPointsPerBatch": 25165824,
+      "note": "GPU times sum instrumented passes, excluding copies and gaps. Serialized wall times include queue waits, not display refresh.",
+      "modes": {
+        "compute": {
+          "count": 40,
+          "gpuMs": {
+            "median": 7.405568,
+            "p90": 8.454144
+          },
+          "wallMs": {
+            "median": 10.250000002,
+            "p90": 11.300000001
+          },
+          "gpuPassMs": {
+            "iterate": {
+              "median": 0.917504,
+              "p90": 1.31072
+            },
+            "reducePoints": {
+              "median": 0.393216,
+              "p90": 0.65536
+            },
+            "reduceBounds": {
+              "median": 0,
+              "p90": 0
+            },
+            "fit": {
+              "median": 0,
+              "p90": 0
+            },
+            "combine": {
+              "median": 0,
+              "p90": 0
+            },
+            "voxelize": {
+              "median": 0.851968,
+              "p90": 1.048576
+            },
+            "occlusion": {
+              "median": 0.065536,
+              "p90": 0.393216
+            },
+            "particles": {
+              "median": 4.849664,
+              "p90": 5.57056
+            },
+            "detail": {
+              "median": 0,
+              "p90": 0.065536
+            },
+            "post": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "present": {
+              "median": 0,
+              "p90": 0
+            }
+          }
+        },
+        "refineHidden": {
+          "count": 200,
+          "gpuMs": {
+            "median": 4.390912,
+            "p90": 5.111808
+          },
+          "wallMs": {
+            "median": 6.699999999,
+            "p90": 8.099999998
+          },
+          "gpuPassMs": {
+            "iterate": {
+              "median": 0.32768,
+              "p90": 0.32768
+            },
+            "particles": {
+              "median": 4.063232,
+              "p90": 4.784128
+            }
+          }
+        },
+        "refineVisible": {
+          "count": 80,
+          "gpuMs": {
+            "median": 4.653056,
+            "p90": 5.24288
+          },
+          "wallMs": {
+            "median": 7.100000001,
+            "p90": 8.099999998
+          },
+          "gpuPassMs": {
+            "iterate": {
+              "median": 0.32768,
+              "p90": 0.32768
+            },
+            "particles": {
+              "median": 4.25984,
+              "p90": 4.849664
+            },
+            "detail": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "post": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "present": {
+              "median": 0,
+              "p90": 0.065536
+            }
+          }
+        },
+        "redraw": {
+          "count": 40,
+          "gpuMs": {
+            "median": 4.849664,
+            "p90": 5.308416
+          },
+          "wallMs": {
+            "median": 7.449999999,
+            "p90": 8.699999999
+          },
+          "gpuPassMs": {
+            "particles": {
+              "median": 4.784128,
+              "p90": 5.24288
+            },
+            "detail": {
+              "median": 0,
+              "p90": 0.065536
+            },
+            "post": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "present": {
+              "median": 0,
+              "p90": 0
+            }
+          }
+        }
+      },
+      "eightBatchesGpuMs": {
+        "median": 38.961152,
+        "p90": 42.663936
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "lovelace",
+        "id": "",
+        "description": "",
+        "isFallbackAdapter": false
+      },
+      "size": [
+        1920,
+        1080
+      ],
+      "fit": [
+        0.385128319,
+        0,
+        0,
+        0,
+        0,
+        0.385128319,
+        0,
+        0,
+        0,
+        0,
+        0.385128319,
+        0,
+        -1.102655053,
+        -0.540239155,
+        0.227075428,
+        1
+      ],
+      "foregroundPixels": {
+        "oneBatch": 78385,
+        "eightBatches": 81274
+      },
+      "camera": {
+        "yaw": 0.6,
+        "redrawYaw": 0.61,
+        "pitch": 0.45,
+        "distance": 4.5,
+        "fov": 1.047197551
+      },
+      "grid": 128,
+      "initialHops": 23,
+      "refinementHops": 4,
+      "eightBatchesWallMs": {
+        "median": 58.850000001,
+        "p90": 63.5
+      }
+    },
+    "dx12": {
+      "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Dx12",
+      "camera": {
+        "fit": null,
+        "lens": null,
+        "perspective": true,
+        "pitch": 0.45,
+        "target": [
+          0.083475837,
+          -0.029575721,
+          0.027645029
+        ],
+        "yaw": 0.6,
+        "zoom": 0.42960776
+      },
+      "cycles": 40,
+      "eightBatchesGpuMs": {
+        "median": 9.438208,
+        "p90": 9.969664
+      },
+      "eightBatchesWallMs": {
+        "median": 12.13005,
+        "p90": 13.3853
+      },
+      "foregroundPixels": {
+        "eightBatches": 81271,
+        "oneBatch": 78377
+      },
+      "modes": {
+        "compute": {
+          "count": 40,
+          "gpuMs": {
+            "median": 1.788928,
+            "p90": 2.282496
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.063488,
+              "p90": 0.064512
+            },
+            "Lighting": {
+              "median": 0.038912,
+              "p90": 0.039936
+            },
+            "Points": {
+              "median": 1.687552,
+              "p90": 2.18112
+            }
+          },
+          "wallMs": {
+            "median": 2.25605,
+            "p90": 2.7908
+          }
+        },
+        "redraw": {
+          "count": 40,
+          "gpuMs": {
+            "median": 1.759744,
+            "p90": 2.225152
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.062976,
+              "p90": 0.064512
+            },
+            "Lighting": {
+              "median": 0.034816,
+              "p90": 0.03584
+            },
+            "Points": {
+              "median": 1.661952,
+              "p90": 2.127872
+            }
+          },
+          "wallMs": {
+            "median": 2.21305,
+            "p90": 2.7107
+          }
+        },
+        "refineHidden": {
+          "count": 200,
+          "gpuMs": {
+            "median": 0.963072,
+            "p90": 1.324032
+          },
+          "gpuPassMs": {
+            "Points": {
+              "median": 0.963072,
+              "p90": 1.324032
+            }
+          },
+          "wallMs": {
+            "median": 1.23535,
+            "p90": 1.6963
+          }
+        },
+        "refineVisible": {
+          "count": 80,
+          "gpuMs": {
+            "median": 1.065984,
+            "p90": 1.45408
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.063488,
+              "p90": 0.064512
+            },
+            "Lighting": {
+              "median": 0.038912,
+              "p90": 0.039936
+            },
+            "Points": {
+              "median": 0.963584,
+              "p90": 1.352704
+            }
+          },
+          "wallMs": {
+            "median": 1.40945,
+            "p90": 1.9361
+          }
+        }
+      },
+      "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+      "planningMs": {
+        "median": 0.0266,
+        "p90": 0.0309
+      },
+      "preset": "Procedural",
+      "projectedPointsPerBatch": 25165824,
+      "sampling": {
+        "adaptive": true,
+        "chains": 8388608,
+        "focus": false,
+        "grid": 128,
+        "leaves": 2048,
+        "reuse": true
+      },
+      "seed": 31047,
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "vulkan": {
+      "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Vulkan",
+      "camera": {
+        "fit": null,
+        "lens": null,
+        "perspective": true,
+        "pitch": 0.45,
+        "target": [
+          0.083475837,
+          -0.029575721,
+          0.027645029
+        ],
+        "yaw": 0.6,
+        "zoom": 0.42960776
+      },
+      "cycles": 40,
+      "eightBatchesGpuMs": {
+        "median": 10.670176,
+        "p90": 11.301024
+      },
+      "eightBatchesWallMs": {
+        "median": 12.0831,
+        "p90": 12.987
+      },
+      "foregroundPixels": {
+        "eightBatches": 81271,
+        "oneBatch": 78377
+      },
+      "modes": {
+        "compute": {
+          "count": 40,
+          "gpuMs": {
+            "median": 2.151888,
+            "p90": 2.893664
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.063104,
+              "p90": 0.063872
+            },
+            "Lighting": {
+              "median": 0.042128,
+              "p90": 0.043104
+            },
+            "Points": {
+              "median": 2.046544,
+              "p90": 2.59024
+            }
+          },
+          "wallMs": {
+            "median": 2.3572,
+            "p90": 3.2173
+          }
+        },
+        "redraw": {
+          "count": 40,
+          "gpuMs": {
+            "median": 1.959776,
+            "p90": 2.490368
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.063104,
+              "p90": 0.063552
+            },
+            "Lighting": {
+              "median": 0.038624,
+              "p90": 0.040192
+            },
+            "Points": {
+              "median": 1.858096,
+              "p90": 2.38848
+            }
+          },
+          "wallMs": {
+            "median": 2.1965,
+            "p90": 2.85
+          }
+        },
+        "refineHidden": {
+          "count": 200,
+          "gpuMs": {
+            "median": 1.093584,
+            "p90": 1.429024
+          },
+          "gpuPassMs": {
+            "Points": {
+              "median": 1.093584,
+              "p90": 1.429024
+            }
+          },
+          "wallMs": {
+            "median": 1.22625,
+            "p90": 1.6114
+          }
+        },
+        "refineVisible": {
+          "count": 80,
+          "gpuMs": {
+            "median": 1.198672,
+            "p90": 1.553824
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.063008,
+              "p90": 0.063488
+            },
+            "Lighting": {
+              "median": 0.0416,
+              "p90": 0.042432
+            },
+            "Points": {
+              "median": 1.094112,
+              "p90": 1.448896
+            }
+          },
+          "wallMs": {
+            "median": 1.38855,
+            "p90": 1.8831
+          }
+        }
+      },
+      "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+      "planningMs": {
+        "median": 0.0165,
+        "p90": 0.0184
+      },
+      "preset": "Procedural",
+      "projectedPointsPerBatch": 25165824,
+      "sampling": {
+        "adaptive": true,
+        "chains": 8388608,
+        "focus": false,
+        "grid": 128,
+        "leaves": 2048,
+        "reuse": true
+      },
+      "seed": 31047,
+      "size": [
+        1920,
+        1080
+      ]
+    }
+  },
+  "closeup": {
+    "chrome": {
+      "channel": "chrome",
+      "browser": "159.0.8154.60",
+      "fixture": "procedural-3",
+      "seed": 31047,
+      "particles": 1048576,
+      "projectedPointsPerBatch": 3145728,
+      "global": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "id": "",
+          "description": "",
+          "isFallbackAdapter": false
+        },
+        "size": [
+          1920,
+          1080
+        ],
+        "fit": [
+          0.388434649,
+          0,
+          0,
+          0,
+          0,
+          0.388434649,
+          0,
+          0,
+          0,
+          0,
+          0.388434649,
+          0,
+          -1.112759948,
+          -0.544745564,
+          0.228866994,
+          1
+        ],
+        "foregroundPixels": {
+          "oneBatch": 806797,
+          "eightBatches": 1777228
+        },
+        "grid": 128,
+        "initialHops": 21,
+        "refinementHops": 4,
+        "camera": {
+          "yaw": 0.6,
+          "pitch": 0.45,
+          "distance": 0.39,
+          "fov": 1.047197551,
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        "seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "sampling": {
+          "active": false,
+          "reason": "global"
+        },
+        "batches": 8,
+        "method": "reuse"
+      },
+      "focus": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "lovelace",
+          "id": "",
+          "description": "",
+          "isFallbackAdapter": false
+        },
+        "size": [
+          1920,
+          1080
+        ],
+        "fit": [
+          0.388434649,
+          0,
+          0,
+          0,
+          0,
+          0.388434649,
+          0,
+          0,
+          0,
+          0,
+          0.388434649,
+          0,
+          -1.112759948,
+          -0.544745564,
+          0.228866994,
+          1
+        ],
+        "foregroundPixels": {
+          "oneBatch": 1090711,
+          "eightBatches": 1899919
+        },
+        "grid": 128,
+        "initialHops": 21,
+        "refinementHops": 4,
+        "camera": {
+          "yaw": 0.6,
+          "pitch": 0.45,
+          "distance": 0.39,
+          "fov": 1.047197551,
+          "target": [
+            0,
+            0,
+            0
+          ]
+        },
+        "seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "sampling": {
+          "active": true,
+          "reason": "focused",
+          "leaves": 1024,
+          "vertices": 3145728,
+          "visibleMass": 0.999983762,
+          "visited": 1618,
+          "planningMs": 18
+        },
+        "batches": 8,
+        "method": "reuse"
+      }
+    },
+    "dx12": {
+      "global": {
+        "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Dx12",
+        "camera": {
+          "fit": null,
+          "lens": null,
+          "perspective": true,
+          "pitch": 0.45,
+          "target": [
+            0.084212739,
+            -0.02972752,
+            0.027827211
+          ],
+          "yaw": 0.6,
+          "zoom": 4.999568603
+        },
+        "cycles": 12,
+        "eightBatchesGpuMs": {
+          "median": 1.811968,
+          "p90": 2.11968
+        },
+        "eightBatchesWallMs": {
+          "median": 4.2442,
+          "p90": 13.4874
+        },
+        "foregroundPixels": {
+          "eightBatches": 1777223,
+          "oneBatch": 806837
+        },
+        "modes": {
+          "compute": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.641024,
+              "p90": 0.643072
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065008,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.330752,
+                "p90": 0.330752
+              },
+              "Points": {
+                "median": 0.24576,
+                "p90": 0.246784
+              }
+            },
+            "wallMs": {
+              "median": 1.07055,
+              "p90": 3.266
+            }
+          },
+          "redraw": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.629248,
+              "p90": 0.62976
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.329728,
+                "p90": 0.329728
+              },
+              "Points": {
+                "median": 0.234496,
+                "p90": 0.234496
+              }
+            },
+            "wallMs": {
+              "median": 0.98765,
+              "p90": 1.1474
+            }
+          },
+          "refineHidden": {
+            "count": 60,
+            "gpuMs": {
+              "median": 0.0512,
+              "p90": 0.059392
+            },
+            "gpuPassMs": {
+              "Points": {
+                "median": 0.0512,
+                "p90": 0.059392
+              }
+            },
+            "wallMs": {
+              "median": 0.26355,
+              "p90": 1.0295
+            }
+          },
+          "refineVisible": {
+            "count": 24,
+            "gpuMs": {
+              "median": 0.454656,
+              "p90": 0.666624
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.27648
+              },
+              "Lighting": {
+                "median": 0.340992,
+                "p90": 0.342016
+              },
+              "Points": {
+                "median": 0.048128,
+                "p90": 0.049152
+              }
+            },
+            "wallMs": {
+              "median": 0.71765,
+              "p90": 1.1383
+            }
+          }
+        },
+        "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+        "planningMs": {
+          "median": 0.0274,
+          "p90": 0.0327
+        },
+        "preset": "Procedural",
+        "projectedPointsPerBatch": 3145728,
+        "sampling": {
+          "adaptive": true,
+          "chains": 1048576,
+          "focus": false,
+          "grid": 128,
+          "leaves": 2048,
+          "reuse": true
+        },
+        "seed": 31047,
+        "size": [
+          1920,
+          1080
+        ]
+      },
+      "focus": {
+        "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Dx12",
+        "camera": {
+          "fit": null,
+          "lens": null,
+          "perspective": true,
+          "pitch": 0.45,
+          "target": [
+            0.084212739,
+            -0.02972752,
+            0.027827211
+          ],
+          "yaw": 0.6,
+          "zoom": 4.999568603
+        },
+        "cycles": 12,
+        "eightBatchesGpuMs": {
+          "median": 2.206208,
+          "p90": 2.767872
+        },
+        "eightBatchesWallMs": {
+          "median": 6.5977,
+          "p90": 9.6279
+        },
+        "foregroundPixels": {
+          "eightBatches": 1945822,
+          "oneBatch": 1203326
+        },
+        "modes": {
+          "compute": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.78336,
+              "p90": 0.785408
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.325632,
+                "p90": 0.325632
+              },
+              "Points": {
+                "median": 0.392704,
+                "p90": 0.39424
+              }
+            },
+            "wallMs": {
+              "median": 2.8704,
+              "p90": 3.5658
+            }
+          },
+          "redraw": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.75008,
+              "p90": 0.763904
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.324608,
+                "p90": 0.325632
+              },
+              "Points": {
+                "median": 0.359936,
+                "p90": 0.362496
+              }
+            },
+            "wallMs": {
+              "median": 3.28115,
+              "p90": 3.7108
+            }
+          },
+          "refineHidden": {
+            "count": 60,
+            "gpuMs": {
+              "median": 0.089088,
+              "p90": 0.098304
+            },
+            "gpuPassMs": {
+              "Feedback": {
+                "median": 0.008192,
+                "p90": 0.009216
+              },
+              "Points": {
+                "median": 0.080896,
+                "p90": 0.090112
+              }
+            },
+            "wallMs": {
+              "median": 0.3689,
+              "p90": 0.7941
+            }
+          },
+          "refineVisible": {
+            "count": 24,
+            "gpuMs": {
+              "median": 0.487424,
+              "p90": 0.801792
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.06656
+              },
+              "Feedback": {
+                "median": 0.008192,
+                "p90": 0.008192
+              },
+              "Lighting": {
+                "median": 0.335872,
+                "p90": 0.649216
+              },
+              "Points": {
+                "median": 0.078848,
+                "p90": 0.080896
+              }
+            },
+            "wallMs": {
+              "median": 0.8141,
+              "p90": 1.3072
+            }
+          }
+        },
+        "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+        "planningMs": {
+          "median": 1.48495,
+          "p90": 2.111
+        },
+        "preset": "Procedural",
+        "projectedPointsPerBatch": 3145728,
+        "sampling": {
+          "adaptive": true,
+          "chains": 1048576,
+          "focus": true,
+          "grid": 128,
+          "leaves": 2048,
+          "reuse": true
+        },
+        "seed": 31047,
+        "size": [
+          1920,
+          1080
+        ]
+      },
+      "1024": {
+        "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Dx12",
+        "camera": {
+          "fit": null,
+          "lens": null,
+          "perspective": true,
+          "pitch": 0.45,
+          "target": [
+            0.084212739,
+            -0.02972752,
+            0.027827211
+          ],
+          "yaw": 0.6,
+          "zoom": 4.999568603
+        },
+        "cycles": 12,
+        "eightBatchesGpuMs": {
+          "median": 2.142208,
+          "p90": 2.495488
+        },
+        "eightBatchesWallMs": {
+          "median": 4.2434,
+          "p90": 5.4041
+        },
+        "foregroundPixels": {
+          "eightBatches": 1970958,
+          "oneBatch": 1231690
+        },
+        "modes": {
+          "compute": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.734208,
+              "p90": 0.735232
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.32768,
+                "p90": 0.328704
+              },
+              "Points": {
+                "median": 0.340992,
+                "p90": 0.342016
+              }
+            },
+            "wallMs": {
+              "median": 1.63405,
+              "p90": 1.977
+            }
+          },
+          "redraw": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.69632,
+              "p90": 0.703488
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.325632,
+                "p90": 0.326656
+              },
+              "Points": {
+                "median": 0.305152,
+                "p90": 0.309248
+              }
+            },
+            "wallMs": {
+              "median": 1.6877,
+              "p90": 2.2289
+            }
+          },
+          "refineHidden": {
+            "count": 60,
+            "gpuMs": {
+              "median": 0.086016,
+              "p90": 0.09728
+            },
+            "gpuPassMs": {
+              "Feedback": {
+                "median": 0.00512,
+                "p90": 0.006144
+              },
+              "Points": {
+                "median": 0.080896,
+                "p90": 0.091136
+              }
+            },
+            "wallMs": {
+              "median": 0.248,
+              "p90": 0.5103
+            }
+          },
+          "refineVisible": {
+            "count": 24,
+            "gpuMs": {
+              "median": 0.4864,
+              "p90": 0.720896
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Feedback": {
+                "median": 0.00512,
+                "p90": 0.016384
+              },
+              "Lighting": {
+                "median": 0.334848,
+                "p90": 0.513024
+              },
+              "Points": {
+                "median": 0.080896,
+                "p90": 0.121856
+              }
+            },
+            "wallMs": {
+              "median": 0.6541,
+              "p90": 1.0579
+            }
+          }
+        },
+        "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+        "planningMs": {
+          "median": 0.6508,
+          "p90": 0.7095
+        },
+        "preset": "Procedural",
+        "projectedPointsPerBatch": 3145728,
+        "sampling": {
+          "adaptive": true,
+          "chains": 1048576,
+          "focus": true,
+          "grid": 128,
+          "leaves": 1024,
+          "reuse": true
+        },
+        "seed": 31047,
+        "size": [
+          1920,
+          1080
+        ]
+      },
+      "no-feedback": {
+        "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Dx12",
+        "camera": {
+          "fit": null,
+          "lens": null,
+          "perspective": true,
+          "pitch": 0.45,
+          "target": [
+            0.084212739,
+            -0.02972752,
+            0.027827211
+          ],
+          "yaw": 0.6,
+          "zoom": 4.999568603
+        },
+        "cycles": 12,
+        "eightBatchesGpuMs": {
+          "median": 2.143744,
+          "p90": 2.676736
+        },
+        "eightBatchesWallMs": {
+          "median": 5.31665,
+          "p90": 8.3064
+        },
+        "foregroundPixels": {
+          "eightBatches": 1840920,
+          "oneBatch": 1203326
+        },
+        "modes": {
+          "compute": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.784384,
+              "p90": 0.796672
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.325632,
+                "p90": 0.326656
+              },
+              "Points": {
+                "median": 0.393216,
+                "p90": 0.405504
+              }
+            },
+            "wallMs": {
+              "median": 2.40945,
+              "p90": 3.3563
+            }
+          },
+          "redraw": {
+            "count": 12,
+            "gpuMs": {
+              "median": 0.749056,
+              "p90": 0.75264
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065536,
+                "p90": 0.065536
+              },
+              "Lighting": {
+                "median": 0.324608,
+                "p90": 0.325632
+              },
+              "Points": {
+                "median": 0.3584,
+                "p90": 0.361472
+              }
+            },
+            "wallMs": {
+              "median": 2.389,
+              "p90": 3.9664
+            }
+          },
+          "refineHidden": {
+            "count": 60,
+            "gpuMs": {
+              "median": 0.079872,
+              "p90": 0.084992
+            },
+            "gpuPassMs": {
+              "Points": {
+                "median": 0.079872,
+                "p90": 0.084992
+              }
+            },
+            "wallMs": {
+              "median": 0.22235,
+              "p90": 0.4406
+            }
+          },
+          "refineVisible": {
+            "count": 24,
+            "gpuMs": {
+              "median": 0.478208,
+              "p90": 0.787456
+            },
+            "gpuPassMs": {
+              "Composite": {
+                "median": 0.065024,
+                "p90": 0.06656
+              },
+              "Lighting": {
+                "median": 0.334848,
+                "p90": 0.642048
+              },
+              "Points": {
+                "median": 0.078848,
+                "p90": 0.079872
+              }
+            },
+            "wallMs": {
+              "median": 0.67855,
+              "p90": 1.6686
+            }
+          }
+        },
+        "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+        "planningMs": {
+          "median": 1.3328,
+          "p90": 2.1279
+        },
+        "preset": "Procedural",
+        "projectedPointsPerBatch": 3145728,
+        "sampling": {
+          "adaptive": false,
+          "chains": 1048576,
+          "focus": true,
+          "grid": 128,
+          "leaves": 2048,
+          "reuse": true
+        },
+        "seed": 31047,
+        "size": [
+          1920,
+          1080
+        ]
+      }
+    }
+  },
+  "pickedSurface": {
+    "global": {
+      "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Dx12",
+      "camera": {
+        "fit": null,
+        "lens": null,
+        "perspective": true,
+        "pitch": 0.45,
+        "target": [
+          0.199490336,
+          0.785516675,
+          0.464682318
+        ],
+        "yaw": 0.6,
+        "zoom": 38.0
+      },
+      "cycles": 12,
+      "eightBatchesGpuMs": {
+        "median": 1.1264,
+        "p90": 1.205248
+      },
+      "eightBatchesWallMs": {
+        "median": 2.39645,
+        "p90": 3.8464
+      },
+      "foregroundPixels": {
+        "eightBatches": 980328,
+        "oneBatch": 240031
+      },
+      "modes": {
+        "compute": {
+          "count": 12,
+          "gpuMs": {
+            "median": 0.36352,
+            "p90": 0.364544
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.064512,
+              "p90": 0.065536
+            },
+            "Lighting": {
+              "median": 0.149504,
+              "p90": 0.149504
+            },
+            "Points": {
+              "median": 0.149504,
+              "p90": 0.149504
+            }
+          },
+          "wallMs": {
+            "median": 0.6057,
+            "p90": 0.8306
+          }
+        },
+        "redraw": {
+          "count": 12,
+          "gpuMs": {
+            "median": 0.332288,
+            "p90": 0.335872
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "Lighting": {
+              "median": 0.150528,
+              "p90": 0.151552
+            },
+            "Points": {
+              "median": 0.116736,
+              "p90": 0.119808
+            }
+          },
+          "wallMs": {
+            "median": 0.5529,
+            "p90": 0.8914
+          }
+        },
+        "refineHidden": {
+          "count": 60,
+          "gpuMs": {
+            "median": 0.031744,
+            "p90": 0.03584
+          },
+          "gpuPassMs": {
+            "Points": {
+              "median": 0.031744,
+              "p90": 0.03584
+            }
+          },
+          "wallMs": {
+            "median": 0.164,
+            "p90": 0.3129
+          }
+        },
+        "refineVisible": {
+          "count": 24,
+          "gpuMs": {
+            "median": 0.311808,
+            "p90": 0.315392
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "Lighting": {
+              "median": 0.2048,
+              "p90": 0.217088
+            },
+            "Points": {
+              "median": 0.031744,
+              "p90": 0.031744
+            }
+          },
+          "wallMs": {
+            "median": 0.4689,
+            "p90": 0.692
+          }
+        }
+      },
+      "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+      "planningMs": {
+        "median": 0.01505,
+        "p90": 0.016
+      },
+      "preset": "Procedural",
+      "projectedPointsPerBatch": 2097152,
+      "sampling": {
+        "adaptive": true,
+        "chains": 1048576,
+        "focus": false,
+        "grid": 256,
+        "leaves": 2048,
+        "reuse": true
+      },
+      "seed": 2,
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "focus": {
+      "adapter": "NVIDIA GeForce RTX 4070 Ti SUPER · Dx12",
+      "camera": {
+        "fit": null,
+        "lens": null,
+        "perspective": true,
+        "pitch": 0.45,
+        "target": [
+          0.199490336,
+          0.785516675,
+          0.464682318
+        ],
+        "yaw": 0.6,
+        "zoom": 38.0
+      },
+      "cycles": 12,
+      "eightBatchesGpuMs": {
+        "median": 2.084864,
+        "p90": 2.497536
+      },
+      "eightBatchesWallMs": {
+        "median": 5.12885,
+        "p90": 7.1138
+      },
+      "foregroundPixels": {
+        "eightBatches": 1926588,
+        "oneBatch": 1106930
+      },
+      "modes": {
+        "compute": {
+          "count": 12,
+          "gpuMs": {
+            "median": 0.809984,
+            "p90": 1.191936
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "Lighting": {
+              "median": 0.331776,
+              "p90": 0.3328
+            },
+            "Points": {
+              "median": 0.412672,
+              "p90": 0.625664
+            }
+          },
+          "wallMs": {
+            "median": 2.18065,
+            "p90": 3.5333
+          }
+        },
+        "redraw": {
+          "count": 12,
+          "gpuMs": {
+            "median": 0.797696,
+            "p90": 1.006592
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.065536,
+              "p90": 0.065536
+            },
+            "Lighting": {
+              "median": 0.330752,
+              "p90": 0.331776
+            },
+            "Points": {
+              "median": 0.400896,
+              "p90": 0.610304
+            }
+          },
+          "wallMs": {
+            "median": 2.109,
+            "p90": 2.4684
+          }
+        },
+        "refineHidden": {
+          "count": 60,
+          "gpuMs": {
+            "median": 0.06656,
+            "p90": 0.077824
+          },
+          "gpuPassMs": {
+            "Feedback": {
+              "median": 0.008192,
+              "p90": 0.008192
+            },
+            "Points": {
+              "median": 0.058368,
+              "p90": 0.069632
+            }
+          },
+          "wallMs": {
+            "median": 0.2336,
+            "p90": 0.3839
+          }
+        },
+        "refineVisible": {
+          "count": 24,
+          "gpuMs": {
+            "median": 0.463872,
+            "p90": 0.474112
+          },
+          "gpuPassMs": {
+            "Composite": {
+              "median": 0.065536,
+              "p90": 0.074752
+            },
+            "Feedback": {
+              "median": 0.008192,
+              "p90": 0.008192
+            },
+            "Lighting": {
+              "median": 0.326656,
+              "p90": 0.329728
+            },
+            "Points": {
+              "median": 0.058368,
+              "p90": 0.058368
+            }
+          },
+          "wallMs": {
+            "median": 0.6447,
+            "p90": 0.9152
+          }
+        }
+      },
+      "note": "Serial offscreen wall time includes planning and queue waits. GPU sums exclude clears, copies, gaps and presentation. Lighting and compositing run on batches 1, 4 and 8 and redraw.",
+      "planningMs": {
+        "median": 1.06645,
+        "p90": 1.9388
+      },
+      "preset": "Procedural",
+      "projectedPointsPerBatch": 2097152,
+      "sampling": {
+        "adaptive": true,
+        "chains": 1048576,
+        "focus": true,
+        "grid": 256,
+        "leaves": 2048,
+        "reuse": true
+      },
+      "seed": 2,
+      "size": [
+        1920,
+        1080
+      ]
+    }
+  }
+}
