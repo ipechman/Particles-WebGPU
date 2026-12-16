@@ -9,6 +9,64 @@ fn slider(ui: &mut Ui, name: &str, value: &mut f32, range: std::ops::RangeInclus
         ui.add(Slider::new(value, range).fixed_decimals(2));
     });
 }
+
+fn transform_count(ui: &mut Ui, count: &mut usize) -> (egui::Response, egui::Response) {
+    // Only slider interactions use the short range. Leave larger typed or
+    // imported values intact until the user actually picks a stop.
+    let standard = *count <= 4;
+    let slider = ui
+        .add(
+            Slider::new(count, 2..=4)
+                .clamping(egui::SliderClamping::Edits)
+                .handle_shape(egui::style::HandleShape::Circle)
+                .trailing_fill(standard)
+                .show_value(false),
+        )
+        .on_hover_text(
+            "Slide between 2, 3 and 4. Click the number on the right to enter up to 32.",
+        );
+    let number = ui
+        .add_sized(
+            [45., 28.],
+            DragValue::new(count)
+                .range(2..=32)
+                .update_while_editing(false),
+        )
+        .on_hover_text("Click to type a transform count from 2 to 32.");
+
+    // Label each stop on the rail. A custom value leaves all three unselected.
+    let radius = slider.rect.height() * 0.4;
+    let rail = slider.rect.shrink2(vec2(radius, 0.));
+    for (n, center) in [
+        (2, rail.left_center()),
+        (3, rail.center()),
+        (4, rail.right_center()),
+    ] {
+        let (fill, ink) = if *count == n {
+            (MINT, BG)
+        } else {
+            (RAISED, MUTED)
+        };
+        ui.painter().circle_filled(center, radius + 2., fill);
+        ui.painter().text(
+            center,
+            egui::Align2::CENTER_CENTER,
+            n,
+            egui::FontId::monospace(13.),
+            ink,
+        );
+    }
+    if slider.has_focus() {
+        ui.painter().rect_stroke(
+            slider.rect.expand(3.),
+            8.,
+            egui::Stroke::new(1., MINT),
+            egui::StrokeKind::Inside,
+        );
+    }
+    (slider, number)
+}
+
 fn combo(name: &str, selected: impl Into<egui::WidgetText>) -> ComboBox {
     ComboBox::from_id_salt(name)
         .width(177.)
@@ -233,7 +291,8 @@ impl Studio {
         if preset == Preset::Procedural {
             ui.horizontal(|ui| {
                 label(ui, "Transforms");
-                if ui.add(Slider::new(&mut count, 2..=32)).changed() {
+                transform_count(ui, &mut count);
+                if count != self.job.scene.count() {
                     self.job.scene = Scene::new(preset, count, self.job.scene.seed);
                     if matches!(self.playback, Playback::Once(_)) {
                         self.playback = Playback::Still;
@@ -745,5 +804,75 @@ impl Studio {
         ui.label(muted(
             "Drop a scene or web transform JSON onto the window to open it.",
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Modifiers, PointerButton, RawInput, Rect};
+
+    #[test]
+    fn transform_slider_has_three_stops_and_accepts_larger_typed_counts() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let mut count = 8;
+        let mut frame = |events| {
+            let mut bounds = (Rect::NOTHING, Rect::NOTHING);
+            let _ = ctx.run_ui(
+                RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    ui.horizontal(|ui| {
+                        let (rail, number) = transform_count(ui, &mut count);
+                        bounds = (rail.rect, number.rect);
+                    });
+                },
+            );
+            (count, bounds.0, bounds.1)
+        };
+        let pointer = |pos, pressed| {
+            vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ]
+        };
+        let (loaded, rail, number) = frame(vec![]);
+        assert_eq!(loaded, 8);
+        let right = rail.right_center() - vec2(4., 0.);
+        let left = rail.left_center() + vec2(4., 0.);
+        assert_eq!(frame(pointer(right, true)).0, 4);
+        assert_eq!(frame(vec![Event::PointerMoved(rail.center())]).0, 3);
+        assert_eq!(frame(vec![Event::PointerMoved(left)]).0, 2);
+        assert_eq!(frame(pointer(left, false)).0, 2);
+        frame(pointer(number.center(), true));
+        frame(pointer(number.center(), false));
+        assert_eq!(frame(vec![Event::Text("1".into())]).0, 2);
+        assert_eq!(frame(vec![Event::Text("2".into())]).0, 2);
+        let enter = Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        assert_eq!(frame(vec![enter]).0, 12);
+        assert_eq!(frame(vec![]).0, 12);
+
+        frame(pointer(number.center(), true));
+        frame(pointer(number.center(), false));
+        assert_eq!(frame(vec![Event::Text("32".into())]).0, 12);
+        let away = number.center() + vec2(0., 80.);
+        frame(pointer(away, true));
+        frame(pointer(away, false));
+        assert_eq!(frame(vec![]).0, 32);
+        assert_eq!(frame(pointer(right, true)).0, 4);
     }
 }

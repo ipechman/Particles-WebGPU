@@ -33,6 +33,8 @@ The preview and the final file can differ. The preview accumulates light as the 
 
 ### Controls
 
+For procedural shapes, the **Transforms** slider snaps to **2**, **3** or **4**. To use more, click the number to the right, type up to **32** and press **Enter** or click away. Opening a saved scene preserves its count.
+
 Click **Randomize** or press **F** to morph once from the visible shape to a new procedural seed. The transition takes about 1.2 seconds at the default speed. It follows the chosen motion curve, then stops and lets the image refine. Click again mid-transition to head toward a different shape from the current pose. Orbit, pan or zoom to take over the camera during a morph. Use **Play morph** for continuous changes.
 
 | Input | Action |
