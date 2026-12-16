@@ -75,7 +75,7 @@ impl Studio {
         let project = Project::load(path)?;
         self.job = project.job;
         self.export = project.export;
-        self.animate = false;
+        self.playback = Playback::Still;
         self.sync_inputs();
         self.tab = Tab::Scene;
         self.note(format!("Opened {}", path.display()));
@@ -114,7 +114,7 @@ impl Studio {
             self.error(e);
             return;
         }
-        self.animate = false;
+        self.playback = Playback::Still;
         let ext = if self.exr { "exr" } else { "png" };
         let name = format!(
             "particles-{}-{}x{}.{}",

@@ -411,15 +411,44 @@ impl Scene {
             .collect()
     }
 
-    pub fn randomize(&mut self, animated: bool) {
+    /// Pick a new seed exactly once, even when interrupting a running loop.
+    /// The loop has already started heading toward seed + SEED_STEP.
+    pub fn random_target(&self) -> Option<Self> {
         if self.preset != Preset::Procedural {
-            return;
+            return None;
         }
+        let steps = if self.phase > 0. { 2 } else { 1 };
+        let seed = self.seed.wrapping_add(SEED_STEP.wrapping_mul(steps));
+        Some(Self::new(self.preset, self.count(), seed))
+    }
+
+    /// Sample a finite transition from the visible transforms. Start and end
+    /// are fixed, so the result at a given fraction is independent of FPS.
+    /// Keep the new shape's loop targets ready if the user presses Play later.
+    pub fn blend_to(&self, end: &Self, fraction: f64) -> Self {
+        debug_assert_eq!(self.count(), end.count());
+        let mut frame = end.clone();
+        for (from, to) in self.tracks.iter().zip(&mut frame.tracks) {
+            let (a, b) = (from.current, to.current);
+            to.current = if fraction == 0. {
+                a
+            } else {
+                Instruction {
+                    scale: a.scale.lerp(b.scale, fraction),
+                    shear_x: a.shear_x.lerp(b.shear_x, fraction),
+                    shear_y: a.shear_y.lerp(b.shear_y, fraction),
+                    shear_z: a.shear_z.lerp(b.shear_z, fraction),
+                    translate: a.translate.lerp(b.translate, fraction),
+                    rot: a.rot.slerp(b.rot, fraction).normalize(),
+                }
+            };
+            to.start = to.current;
+        }
+        frame
+    }
+
+    fn next_cycle(&mut self) {
         self.seed = self.seed.wrapping_add(SEED_STEP);
-        if !animated {
-            *self = Self::new(self.preset, self.count(), self.seed);
-            return;
-        }
         let targets = self
             .preset
             .generate(self.count(), self.seed.wrapping_add(SEED_STEP));
@@ -454,7 +483,7 @@ impl Scene {
         self.elapsed += dt;
         self.progress = (self.progress + delta).min(1.0);
         if self.phase >= 3.0 {
-            self.randomize(true);
+            self.next_cycle();
         }
         let blend = match mode {
             Morph::Smooth => -(-ramp(self.elapsed) * delta).exp_m1(),
@@ -556,7 +585,7 @@ mod tests {
             assert_eq!(maps.last().unwrap().translation, DVec3::from(offset));
             assert!(maps.iter().all(|m| m.matrix3.determinant() > 0.0));
             scene.advance(0.1, 1.6, Morph::Spring);
-            scene.randomize(false);
+            assert!(scene.random_target().is_none());
             assert_eq!(scene.maps(), maps);
             scene.validate().unwrap();
         }
@@ -613,17 +642,15 @@ mod tests {
     }
 
     #[test]
-    fn paused_randomize_changes_shape_and_can_be_replayed() {
+    fn randomize_keeps_the_seed_replayable_and_skips_an_active_destination() {
         let mut scene = Scene::new(Preset::Procedural, 3, u64::MAX);
-        let before = scene.maps();
-        scene.randomize(true);
-        assert_eq!(scene.maps(), before);
-        scene.randomize(false);
-        assert_ne!(scene.maps(), before);
-        assert_eq!(
-            scene.maps(),
-            Scene::new(Preset::Procedural, 3, scene.seed).maps()
-        );
+        let first = scene.random_target().unwrap();
+        assert_eq!(first.seed, u64::MAX.wrapping_add(SEED_STEP));
+        assert_ne!(first.maps(), scene.maps());
+        scene.advance(0.1, 1.6, Morph::Smooth);
+        let target = scene.random_target().unwrap();
+        assert_eq!(target, first.random_target().unwrap());
+        assert_eq!(target, Scene::new(Preset::Procedural, 3, target.seed));
     }
 
     #[test]

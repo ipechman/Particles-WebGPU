@@ -1,5 +1,6 @@
 //! Desktop studio. The scene texture never leaves the GPU during navigation.
 mod controls;
+mod motion;
 mod output;
 #[cfg(feature = "ui-smoke")]
 mod smoke;
@@ -18,6 +19,7 @@ use eframe::{
     egui_wgpu,
 };
 use glam::DVec2;
+use motion::Playback;
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -85,7 +87,7 @@ struct Studio {
     tab: Tab,
     passes: u64,
     continuous: bool,
-    animate: bool,
+    playback: Playback,
     morph: Morph,
     speed: f64,
     seed: String,
@@ -125,7 +127,7 @@ impl Studio {
             tab: Tab::Scene,
             passes: 32,
             continuous: false,
-            animate: false,
+            playback: Playback::Still,
             morph: Morph::Smooth,
             speed: 1.6,
             seed: String::new(),
@@ -166,26 +168,27 @@ impl Studio {
     }
 
     fn reset_view(&mut self) {
+        self.playback.release_camera();
         self.job.camera = Camera::framed(&self.job.scene);
         self.sync_inputs();
     }
 
     fn randomize(&mut self) {
-        if self.job.scene.preset != Preset::Procedural {
-            return;
+        if self.playback.randomize(&mut self.job, self.morph) {
+            self.sync_inputs();
+            self.last_frame = Instant::now();
         }
-        self.job.scene.randomize(self.animate);
-        if !self.animate {
-            self.reset_view();
-        }
-        self.sync_inputs();
     }
 
     fn toggle_morph(&mut self) {
         if self.job.scene.preset == Preset::Procedural {
-            self.animate = !self.animate;
+            self.playback = if self.playback.active() {
+                Playback::Still
+            } else {
+                Playback::Loop
+            };
             self.freeze = false;
-            if self.animate && self.mode == Mode::Cinematic {
+            if self.playback.active() && self.mode == Mode::Cinematic {
                 self.mode = Mode::Progressive;
             }
         }
@@ -216,7 +219,19 @@ impl Studio {
         if key(Key::H) {
             self.hide = !self.hide;
         }
-        if key(Key::F) {
+        if ctx.input(|i| {
+            i.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: Key::F,
+                        pressed: true,
+                        repeat: false,
+                        ..
+                    }
+                )
+            })
+        }) {
             self.randomize();
         }
         if key(Key::R) {
@@ -227,7 +242,7 @@ impl Studio {
         }
         if key(Key::P) {
             self.freeze = !self.freeze;
-            self.animate = false;
+            self.playback = Playback::Still;
         }
         if key(Key::F1) {
             self.show_help = !self.show_help;
@@ -239,8 +254,14 @@ impl Studio {
     }
 
     fn target(&self) -> u64 {
-        if self.animate || self.mode == Mode::Interactive {
+        if self.mode == Mode::Interactive || matches!(self.playback, Playback::Loop) {
             1
+        } else if matches!(self.playback, Playback::Once(_)) {
+            // Use the available motion budget on small shapes. One sparse
+            // batch can otherwise make a lit fractal go dark on every click.
+            let chains = self.job.sampling.chains.min(1 << 20);
+            let points = u64::from(chains) * self.job.scene.count() as u64;
+            (8_388_608 / points).clamp(1, 4)
         } else if self.mode == Mode::Cinematic {
             self.export.passes as u64
         } else if self.continuous {
@@ -254,9 +275,10 @@ impl Studio {
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame).as_secs_f64().min(0.05);
         self.last_frame = now;
-        if self.animate {
+        if self.playback.active() {
             let old = self.job.scene.seed;
-            self.job.scene.advance(dt, self.speed, self.morph);
+            self.playback
+                .advance(&mut self.job, dt, self.speed, self.morph);
             if old != self.job.scene.seed {
                 self.seed = self.job.scene.seed.to_string();
             }
@@ -272,6 +294,11 @@ impl Studio {
 }
 
 impl eframe::App for Studio {
+    #[cfg(feature = "ui-smoke")]
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        self.probe.inject(input);
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.keys(&ctx);

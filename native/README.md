@@ -12,7 +12,7 @@ cargo build --release --locked
 .\target\release\particles-studio.exe
 ```
 
-The [sample scenes](Samples/) contain the camera, geometry, lighting and export settings. Drag a JSON file into the studio or pass it with `--scene`. [Global](Samples/Global.json) and [Focus](Samples/Focus.json) use the same 38× close-up to compare sampling. [Amber](Samples/Amber-4K.json) renders that surface at 4K with supersampling. [Spiral](Samples/Spiral.json) renders the full shape at 16K, and [Microscope](Samples/Microscope.json) opens a carpet at level 1,024.
+The [sample scenes](Samples/) contain the camera, geometry, lighting and export settings. Drag a JSON file into the studio or pass it with `--scene`. [Global](Samples/Global.json) and [Focus](Samples/Focus.json) use the same 38× close-up to compare sampling. [Amber](Samples/Amber-4K.json) renders that surface at 4K with supersampling. [Neon](Samples/Neon-4K.json) shows shadows across a dense 20× close-up at 4K. [Spiral](Samples/Spiral.json) renders the full shape at 16K, and [Microscope](Samples/Microscope.json) opens a carpet at level 1,024.
 
 ## Start exploring
 
@@ -33,13 +33,16 @@ The preview and the final file can differ. The preview accumulates light as the 
 
 ### Controls
 
+Click **Randomize** or press **F** to morph once from the visible shape to a new procedural seed. The transition takes about 1.2 seconds at the default speed. It follows the chosen motion curve, then stops and lets the image refine. Click again mid-transition to head toward a different shape from the current pose. Orbit, pan or zoom to take over the camera during a morph. Use **Play morph** for continuous changes.
+
 | Input | Action |
 | --- | --- |
 | Left drag | Orbit, or pan in the microscope |
 | Right drag, middle drag or Shift + drag | Pan |
 | Wheel or pinch | Zoom about the pointer on the focus plane |
 | Double-click | Pick the nearest visible particle around the pointer, center it and zoom in |
-| Space / F | Play or pause procedural morphing / choose a new shape |
+| F | Morph once to a new procedural shape |
+| Space | Start continuous morphing or pause the current motion |
 | P / R | Hold or resume refinement / reset the camera and exit the microscope |
 | H / Esc | Hide or show panels / restore panels and dismiss help |
 | F1 / F11 | Controls / fullscreen |
@@ -51,6 +54,7 @@ Drag a JSON file onto the open window to load it. Native scenes preserve the tra
 
 - **Gaps in the surface** can improve with Focus, more batches or more chains. Under Advanced sampling, **Prioritize visible gaps** uses the preceding depth image to direct the next batch. **Reuse particle chains** advances saved points by four iterations. Turn it off to generate independent batches from the fixed points.
 - **Faint relief** responds to Fine detail, Occlusion and lighting direction. A 512³ or 1024³ grid can resolve smaller shadow features. Grid resolution changes lighting, while the number of projected points controls surface coverage.
+- **Grid lines in close-ups** are reduced automatically in the preview and exports. Lighting now varies smoothly across voxel boundaries, and shadow rays sample different positions within each voxel. The point positions and depth buffer stay sharp. Re-render saved scenes to apply the change to an existing export.
 - **Noisy shadows** improve with more light samples. Try 16–32 for stills. Zero uses direct shading. Secondary lighting approximates a local diffuse bounce and soft directional shadows with short voxel rays.
 - **Jagged edges** improve with 2× supersampling per axis. This renders four times the pixel count, so increase batches to maintain density. For a sharp geometric reference, keep the optional Kuwahara filter off.
 - **Very deep zoom** works best on separated shapes. Select a 2D Sierpinski triangle, Vicsek or carpet, enable **Deep zoom microscope**, and scroll or use **Jump 100 levels**. A branch address has one zero-based map index per level. Parent moves up one level. The microscope tracks up to 1,024 digits and keeps nearby copies visible across address boundaries.
@@ -103,7 +107,7 @@ $env:PARTICLES_TEST_BACKEND = "vulkan"
 cargo test --release --locked --lib -- --include-ignored
 ```
 
-The opt-in GPU tests require the selected adapter. For a self-closing desktop test, set `PARTICLES_SMOKE_DIR` to a new empty directory and run `cargo run --release --locked --features ui-smoke --bin particles -- --backend dx12`. The instrumented build captures six views from its own window. Normal builds omit this feature.
+The opt-in GPU tests require the selected adapter. For a self-closing desktop test, set `PARTICLES_SMOKE_DIR` to a new empty directory and run `cargo run --release --locked --features ui-smoke --bin particles -- --backend dx12`. The instrumented build captures eight views from its own window and checks that Randomize and F each settle on one new seed and resume refinement. Normal builds omit this feature.
 
 - [Benchmark results and reproduction steps](BENCHMARKS.md)
 - [Scene and camera settings](src/settings.rs), [view-dependent planner](src/focus.rs) and [planar microscope](src/microscope.rs)

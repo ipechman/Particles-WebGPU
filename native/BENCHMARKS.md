@@ -2,6 +2,8 @@
 
 Measured on an NVIDIA GeForce RTX 4070 Ti SUPER with 16 GB VRAM and driver 621.40. Native builds used Rust 1.94.1, release mode and wgpu 29. Chrome 159.0.8154.60 reported a hardware NVIDIA Lovelace adapter. The browser reference is the unmodified web renderer from revision `9b9529f`. See [measurement summaries](benchmark-results.json) for median, p90, camera and per-pass data.
 
+The performance tables below describe [the original native build](https://github.com/ipechman/Particles-WebGPU/commit/d89f7f8a06cedd342adc6515eaaa7083a23c5ccb). The [lighting comparison](#high-resolution-lighting) measures the effect of the updated shader.
+
 ## 1080p throughput
 
 At the same projection budget the first batch took **1.79 ms on DirectX 12 and 7.41 ms in Chrome**. The ratio of browser to native GPU time was 4.14× for one batch and 4.13× for eight. The renderer combines particle generation and projection, reuses persistent buffers, resolves depth with an atomic operation and shades visible pixels. These measurements reflect the complete implementation. They cannot isolate a language change or predict displayed FPS.
@@ -95,3 +97,25 @@ From the same `native` directory, use the [saved scenes](Samples/) to compare th
 ```
 
 The [browser harness](../tests/benchmark-web.mjs), [native harness](src/benchmark.rs) and [GPU regression tests](src/gpu/tests.rs) contain the exact fixtures.
+
+## High-resolution lighting
+
+The earlier lighting could jump when a sample crossed a voxel face, even with the whole image rendered in one band. The updated filter weights fall smoothly to zero at their support boundary. The lighting pass estimates directions relative to the continuous sample position and spreads shadow-ray origins across the voxel. These changes leave geometry sampling, depth and the export resolution alone.
+
+The following DirectX 12 comparisons hold the scene, camera, sampling budget and export settings fixed between revision `d89f7f8` and the updated renderer. For each 3840 × 2160 PNG, take the mean 8-bit RGB vector of each column and row. The vertical seam score is the Euclidean distance between the means of columns 1919 and 1920, counting from zero. The horizontal score uses rows 1079 and 1080. A smaller step means less contrast across that particular line. Real scene edges also influence the measurement.
+
+| Scene | Center seam | Before | Updated | Reduction |
+| --- | --- | ---: | ---: | ---: |
+| [Neon](Samples/Neon-4K.json), 20×, 256³ grid | Vertical | 6.763 | 0.331 | 95.1% |
+| Neon | Horizontal | 6.827 | 0.356 | 94.8% |
+| [Amber](Samples/Amber-4K.json), 38×, 1024³ grid | Vertical | 4.988 | 0.369 | 92.6% |
+| Amber | Horizontal | 14.649 | 0.287 | 98.0% |
+
+Run the two builds against the same JSON files from this checkout. Change the output filenames for each run.
+
+```powershell
+& $p --backend dx12 --scene .\Samples\Neon-4K.json --output neon-updated.png
+& $p --backend dx12 --scene .\Samples\Amber-4K.json --output amber-updated.png
+```
+
+The GPU tests check a flat field, an occlusion-only close-up and a shadowed close-up in linear color before display conversion. They also compare full-frame and banded lighting to catch seams at export boundaries.

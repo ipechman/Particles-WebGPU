@@ -73,7 +73,7 @@ impl Studio {
                         {
                             self.mode = mode;
                             if mode == Mode::Cinematic {
-                                self.animate = false;
+                                self.playback = Playback::Still;
                                 self.tab = Tab::Output;
                             }
                             if mode == Mode::Interactive {
@@ -94,7 +94,7 @@ impl Studio {
                         {
                             self.tab = Tab::Output;
                             self.mode = Mode::Cinematic;
-                            self.animate = false;
+                            self.playback = Playback::Still;
                             self.freeze = false;
                         }
                         if width > 1020. && ui.button("Controls").on_hover_text("F1").clicked() {
@@ -130,7 +130,7 @@ impl Studio {
                     let [w, h] = s.size().image;
                     let target = self.target();
                     let active = s.batches < target && !self.freeze;
-                    let status = if self.animate {
+                    let status = if self.playback.active() {
                         "Morphing"
                     } else if self.freeze {
                         "On hold"
@@ -226,7 +226,7 @@ impl Studio {
         });
         if preset != self.job.scene.preset {
             self.job.scene = Scene::new(preset, 3, self.job.scene.seed);
-            self.animate = false;
+            self.playback = Playback::Still;
             self.reset_view();
             count = self.job.scene.count();
         }
@@ -235,23 +235,27 @@ impl Studio {
                 label(ui, "Transforms");
                 if ui.add(Slider::new(&mut count, 2..=32)).changed() {
                     self.job.scene = Scene::new(preset, count, self.job.scene.seed);
+                    if matches!(self.playback, Playback::Once(_)) {
+                        self.playback = Playback::Still;
+                    }
                     self.reset_view();
                 }
             });
             ui.horizontal(|ui| {
                 label(ui, "Seed");
+                let font_size = if self.seed.len() > 16 { 10.5 } else { 13. };
                 let r = ui.add(
                     TextEdit::singleline(&mut self.seed)
-                        .desired_width(117.)
+                        .desired_width(131.)
                         .char_limit(20)
-                        .font(egui::TextStyle::Monospace),
+                        .font(egui::FontId::monospace(font_size)),
                 );
                 if ui.button("Set").clicked()
                     || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
                 {
                     if let Ok(seed) = self.seed.parse::<u64>() {
                         self.job.scene = Scene::new(preset, count, seed);
-                        self.animate = false;
+                        self.playback = Playback::Still;
                         self.reset_view();
                     } else {
                         self.error(anyhow::anyhow!("Enter an unsigned 64-bit seed"));
@@ -262,7 +266,7 @@ impl Studio {
                 if ui
                     .add_sized(
                         [136., 31.],
-                        Button::new(if self.animate {
+                        Button::new(if self.playback.active() {
                             "Pause morph"
                         } else {
                             "Play morph"
@@ -273,11 +277,14 @@ impl Studio {
                 {
                     self.toggle_morph();
                 }
-                if ui
+                let randomize = ui
                     .add_sized([136., 31.], Button::new("Randomize"))
-                    .on_hover_text("F")
-                    .clicked()
+                    .on_hover_text("Morph once to a new shape, then refine  ·  F");
+                #[cfg(feature = "ui-smoke")]
                 {
+                    self.probe.randomize = Some(randomize.rect.center());
+                }
+                if randomize.clicked() {
                     self.randomize();
                 }
             });
@@ -442,7 +449,7 @@ impl Studio {
                         {
                             self.passes = n;
                             self.continuous = false;
-                            self.animate = false;
+                            self.playback = Playback::Still;
                             self.freeze = false;
                             if let Some(session) = &mut self.session {
                                 session.restart();
@@ -451,7 +458,7 @@ impl Studio {
                     }
                     if ui.selectable_label(self.continuous, "Continuous").clicked() {
                         self.continuous = true;
-                        self.animate = false;
+                        self.playback = Playback::Still;
                         self.freeze = false;
                     }
                 });
@@ -480,12 +487,14 @@ impl Studio {
             });
         });
         if was != *s {
-            self.animate = false;
+            self.playback = Playback::Still;
             self.freeze = false;
         }
         if let Some(ss) = &self.session {
             let p = &ss.plan;
-            if self.animate {
+            if matches!(self.playback, Playback::Once(_)) {
+                ui.label(muted("Refinement resumes at the new shape."));
+            } else if self.playback.active() {
                 ui.label(muted("Refinement resumes when morphing pauses."));
             } else if s.focus
                 && !p.certified
@@ -517,11 +526,11 @@ impl Studio {
                     .clicked()
                 {
                     self.freeze = !self.freeze;
-                    self.animate = false;
+                    self.playback = Playback::Still;
                 }
                 if ui.add_sized([136., 27.], Button::new("Restart")).clicked() {
                     self.freeze = false;
-                    self.animate = false;
+                    self.playback = Playback::Still;
                     if let Some(session) = &mut self.session {
                         session.restart();
                     }
@@ -675,7 +684,7 @@ impl Studio {
         });
         if self.mode != Mode::Cinematic && ui.button("Preview export framing").clicked() {
             self.mode = Mode::Cinematic;
-            self.animate = false;
+            self.playback = Playback::Still;
         }
         divider(ui);
         section(ui, "Render budget");

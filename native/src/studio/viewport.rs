@@ -48,7 +48,7 @@ impl Studio {
                     ) / (h as f64);
                     self.job.camera.pick(hit, z);
                     self.job.camera.zoom_at(2., DVec2::ZERO);
-                    self.animate = false;
+                    self.playback = Playback::Still;
                     changed = true;
                 } else {
                     self.note("No point here. Double-click a lit particle.".to_owned());
@@ -56,6 +56,7 @@ impl Studio {
             }
         }
         if changed {
+            self.playback.release_camera();
             let c = &mut self.job.camera;
             if let Some(lens) = &mut c.lens {
                 microscope::rebase(
@@ -73,11 +74,12 @@ impl Studio {
     }
 
     fn draw_frame(&mut self, ctx: &egui::Context, image: [u32; 2]) -> Result<()> {
-        let moving = self.animate || Instant::now() < self.motion_until;
+        let once = matches!(self.playback, Playback::Once(_)) && self.mode != Mode::Interactive;
+        let moving = self.playback.active() || Instant::now() < self.motion_until;
         // While orbiting, reduce CPU planning work but keep the cached
         // points available for reprojection and the viewport at full size.
         let mut job = self.job.clone();
-        if self.mode == Mode::Interactive || self.animate {
+        if self.mode == Mode::Interactive || self.playback.active() {
             job.sampling.chains = job
                 .sampling
                 .chains
@@ -87,7 +89,7 @@ impl Studio {
         }
         if (moving || self.mode == Mode::Interactive) && job.camera.lens.is_none() {
             job.sampling.leaves = job.sampling.leaves.min(256);
-            if moving && job.camera.zoom < 1.3 {
+            if moving && !once && job.camera.zoom < 1.3 {
                 job.sampling.focus = false;
             }
         }
@@ -111,13 +113,15 @@ impl Studio {
             }
             self.session = Some(s);
         }
-        let target = if moving { 1 } else { self.target() };
+        let target = if moving && !once { 1 } else { self.target() };
         let s = self.session.as_mut().unwrap();
         let changed = s.configure(&job)?;
         if let Some(t) = s.timings().pop() {
             self.last_timing = t;
         }
-        let desired = if moving || self.mode == Mode::Interactive {
+        let desired = if once {
+            1
+        } else if moving || self.mode == Mode::Interactive {
             0
         } else if self.mode == Mode::Cinematic {
             self.export.rays.min(128)
@@ -140,10 +144,17 @@ impl Studio {
             } else {
                 1
             };
+            // Project extra samples into the same depth buffer and only
+            // shade once. The next pose replaces this frame's geometry.
+            if once && sample && !s.plan.leaves.is_empty() {
+                while s.batches + 1 < target {
+                    s.run(true, None)?;
+                }
+            }
             s.run(sample, Some(Band::preview(image[1], rays)))?;
             ctx.request_repaint();
         }
-        if moving && !self.animate {
+        if moving && !self.playback.active() {
             ctx.request_repaint_after(self.motion_until.saturating_duration_since(Instant::now()));
         }
         Ok(())
@@ -254,7 +265,7 @@ impl Studio {
                             ("Wheel", "Zoom about the pointer on the focus plane"),
                             ("Double-click", "Center and zoom to a visible point"),
                             ("Space", "Play or pause procedural morphing"),
-                            ("F", "New procedural shape"),
+                            ("F", "Morph once to a new procedural shape"),
                             ("R", "Reset camera and leave the microscope"),
                             ("P", "Hold or resume refinement"),
                             ("H  /  Esc", "Hide or restore controls"),

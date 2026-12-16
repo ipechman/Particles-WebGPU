@@ -449,3 +449,114 @@ fn zooming_to_a_picked_surface_keeps_resolving_3d_structure() -> Result<()> {
     assert!(counts[1] > counts[0]);
     Ok(())
 }
+
+/// A flat depth field and constant occupancy have no preferred horizontal
+/// direction. Moving the 27-tap stencil must not make light or dark tiles.
+#[test]
+#[ignore = "requires a Vulkan or DirectX 12 adapter"]
+fn uniform_occupancy_has_no_grid_pattern() -> Result<()> {
+    let mut j = job(Preset::Triangle2d);
+    j.sampling.grid = 128;
+    j.style.ambient = 0.;
+    j.style.detail = 0.;
+    j.style.bounce = 0.;
+    j.style.azimuth = 0.;
+    let mut s = session(&j, H)?;
+    s.run(true, None)?;
+    let depth = vec![!1.0f32.to_bits(); (W * H) as usize];
+    let occupied = vec![u32::MAX; (s.buf.bits.size() / 4) as usize];
+    gpu()
+        .queue
+        .write_buffer(&s.buf.depth, 0, bytemuck::cast_slice(&depth));
+    gpu()
+        .queue
+        .write_buffer(&s.buf.bits, 0, bytemuck::cast_slice(&occupied));
+    s.run(false, Some(Band::preview(H, 0)))?;
+    let pixels = s.pixels(0, H)?;
+    let center = pixels[((H / 2) * W + W / 2) as usize][0];
+    assert!(center > 0.05);
+    for y in H / 2 - 32..H / 2 + 32 {
+        for x in W / 2 - 32..W / 2 + 32 {
+            let value = pixels[(y * W + x) as usize][0];
+            assert!(
+                (value - center).abs() < 0.002,
+                "({x},{y}) {value} vs {center}"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Zooming into this procedural shape places a coarse voxel boundary
+/// directly between the two halves of the image. Compare adjacent columns
+/// across it with ray lighting and screen-space detail disabled.
+#[test]
+#[ignore = "requires a Vulkan or DirectX 12 adapter"]
+fn closeup_occlusion_is_continuous_across_the_view_center() -> Result<()> {
+    const WIDTH: u32 = 256;
+    const HEIGHT: u32 = 224;
+    let mut j = Job::new(Preset::Procedural, 8, 89213);
+    j.camera.target = DVec3::ZERO;
+    j.camera.zoom = 12.;
+    j.sampling.grid = 128;
+    j.style.palette = crate::settings::PALETTES[4].1;
+    j.style.key = 0.;
+    j.style.bounce = 0.;
+    j.style.bloom = 0.;
+    j.style.detail = 0.;
+    let mut s = Session::new(gpu(), Size::export([WIDTH, HEIGHT], HEIGHT, &j.sampling))?;
+    s.configure(&j)?;
+    s.run(true, None)?;
+    s.run(true, Some(Band::preview(HEIGHT, 0)))?;
+    assert!(s.coverage()? > u64::from(WIDTH * HEIGHT / 2));
+    let image = s.pixels(0, HEIGHT)?;
+    let mean = |x| {
+        (0..HEIGHT)
+            .map(|y| image[(y * WIDTH + x) as usize][0])
+            .sum::<f32>()
+            / HEIGHT as f32
+    };
+    let (a, b) = (mean(WIDTH / 2 - 1), mean(WIDTH / 2));
+    eprintln!("Center columns in close-up {a:.6} and {b:.6}");
+    assert!((a - b).abs() < 0.008, "Coarse grid seam {a:.5} vs {b:.5}");
+    Ok(())
+}
+
+/// Match the dark, high-zoom render with both cascades and soft shadows.
+/// A coherent step across a whole row or column survives averaging, while
+/// stochastic noise mostly cancels. Measure the line means in linear RGB.
+#[test]
+#[ignore = "requires a Vulkan or DirectX 12 adapter"]
+fn closeup_shadow_rays_do_not_reintroduce_center_seams() -> Result<()> {
+    const WIDTH: u32 = 1000;
+    const HEIGHT: u32 = 866;
+    let mut j = Job::new(Preset::Procedural, 8, 89213);
+    j.camera.target = DVec3::ZERO;
+    j.camera.zoom = 20.;
+    j.style.palette = crate::settings::PALETTES[4].1;
+    let mut s = Session::new(gpu(), Size::export([WIDTH, HEIGHT], HEIGHT, &j.sampling))?;
+    s.configure(&j)?;
+    for _ in 0..48 {
+        s.run(true, None)?;
+    }
+    s.run(false, Some(Band::preview(HEIGHT, 8)))?;
+    let image = s.pixels(0, HEIGHT)?;
+    let rgb = |x: u32, y: u32| glam::Vec3::from_slice(&image[(y * WIDTH + x) as usize]);
+    let (cx, cy) = (WIDTH / 2, HEIGHT / 2);
+    let dx = (0..HEIGHT)
+        .map(|y| rgb(cx, y) - rgb(cx - 1, y))
+        .sum::<glam::Vec3>()
+        / HEIGHT as f32;
+    let dy = (0..WIDTH)
+        .map(|x| rgb(x, cy) - rgb(x, cy - 1))
+        .sum::<glam::Vec3>()
+        / WIDTH as f32;
+    eprintln!(
+        "Center line differences {:.6}, {:.6}",
+        dx.length(),
+        dy.length()
+    );
+    assert!(dx.length() < 0.008 && dy.length() < 0.008);
+    assert!(image.iter().any(|p| p[0] > 0.2), "No lit surfaces");
+    Ok(())
+}

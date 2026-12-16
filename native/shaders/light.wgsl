@@ -59,36 +59,46 @@ fn detail(pixel:vec2i,z:f32,pitch:f32)->f32{
     return total/max(1.,cnt);
 }
 
-// Evaluate a compact occupancy filter and its gradient for the normal.
-// Its continuous weights reduce grid snapping while orbiting.
 fn low_voxel(c:vec3i)->f32 {
     if any(c<vec3i(0)) || any(c>=vec3i(128)) {return 0.;}
     let i=u32(c.x+128*(c.y+128*c.z));
     return f32((atomicLoad(&coarse[i>>5u])>>(i&31u))&1u);
 }
+// Quadratic B-spline weights on voxel centers. The outgoing tap and
+// its derivative both reach zero before the integer stencil changes.
+// The symmetric term broadens the filter without shifting its centroid.
+fn filter_weights(f:vec3f)->array<vec3f,3>{
+    let g=1.-f;
+    let extra=2.*f*f*g*g;
+    let left=.5*g*g+extra;
+    let right=.5*f*f+extra;
+    return array<vec3f,3>(left,1.-left-right,right);
+}
 fn neighborhood(p:vec3f,low:bool)->vec4f {
     let base=vec3i(floor(p));
-    let frac=p-(vec3f(base)+0.5);
+    let f=fract(p);
+    let offset=f-.5;
+    let w=filter_weights(f);
     var n=vec3f(0.);
     var mass=0.;
-    var sum=0.;
     for(var k=-1;k<=1;k++){
         for(var j=-1;j<=1;j++){
+            let yz=w[k+1].z*w[j+1].y;
             for(var i=-1;i<=1;i++){
                 let d=vec3i(i,j,k);
-                let delta=vec3f(d)-frac;
-                let w=max(0.,1.-dot(delta,delta)*0.2);
                 var occupancy=0.;
                 if low {occupancy=low_voxel(base+d);}
                 else {occupancy=voxel(base+d);}
-                let v=occupancy*w;
+                let v=occupancy*yz*w[i+1].x;
                 mass+=v;
-                sum+=w;
-                n-=v*vec3f(d);
+                // Use the displacement from the continuous sample position.
+                // Subtracting an integer cell center would jump at each face.
+                n-=v*(vec3f(d)-offset);
             }
         }
     }
-    return vec4f(normalize(n+vec3f(0.,0.,-1.13)),mass/max(sum,0.001));
+    let normal=n+vec3f(0.,0.,-.06);
+    return vec4f(normal*inverseSqrt(max(1e-10,dot(normal,normal))),clamp(mass,0.,1.));
 }
 
 // Walk the grid from cell face to cell face. The entered face supplies
@@ -127,7 +137,7 @@ fn diffuse(n:vec3f,q:vec2f)->vec3f {
 // and 1/pi cancel the sampling PDF. Use a local, single diffuse bounce.
 fn transport(p:vec3f,n:vec3f,sun:vec3f,seed:u32)->vec3f{
     let dir=diffuse(n,rand2(seed));
-    let start=p+n*.85;
+    let start=p+n*.9;
     let sun_dir=normalize(sun+diffuse(sun,rand2(seed^0xf19b53u))*.22);
     let direct=max(0.,dot(n,sun_dir));
     var visibility=1.;
@@ -180,11 +190,14 @@ fn shade(@builtin(global_invocation_id) gid:vec3u){
     }
     let normal=normalize(env.xyz+vec3f(0.,0.,-.0001));
     let local_ao=detail(vec2i(xy),z,pitch);
-    let occlusion=clamp(env.w*u.ambient+u.detail*local_ao*.58,0.,1.);
+    // Leave headroom for depth relief when a close-up fills its voxels.
+    // Otherwise an occupied volume saturates the entire image at shadow.
+    let reserve=.12*min(u.detail,1.)*smoothstep(.65,1.,env.w);
+    let occlusion=clamp(env.w*u.ambient*(1.-reserve)+u.detail*local_ao*.58,0.,1.);
     let tone=pow(1.-occlusion,u.falloff);
     let sun=vec3f(u.light_x,u.light_y,u.light_z);
     var energy=vec3f(u.key*1.8*max(dot(normal,sun),0.)+u.bounce);
-    if u.rays!=0u && valid_cell(p) && (u.key>0. || u.bounce>0.) {
+    if u.rays!=0u && local_weight>0. && (u.key>0. || u.bounce>0.) {
         var avg=vec3f(0.);
         var samples=0.;
         if u.light_index!=0u {
@@ -193,13 +206,23 @@ fn shade(@builtin(global_invocation_id) gid:vec3u){
         }
         var sum=vec3f(0.);
         let seed=pcg(idx);
+        // Integrate the origin across a voxel instead of starting every
+        // shadow ray at the same discontinuous cell face. The R3 sequence
+        // is shifted per full-image pixel and continues across light passes.
+        let shift=vec3u(pcg(seed^0x73d71833u),pcg(seed^0xb81af573u),pcg(seed^0x4b839521u));
+        let step=vec3u(0xd1b54a33u,0xabc98389u,0x8cb92ba7u);
         for(var r=0u;r<u.rays;r++){
-            sum+=transport(p,normal,sun,seed+u.light_index+r);
+            let index=u.light_index+r;
+            let sample_bits=shift+step*index;
+            let jitter=vec3f(sample_bits>>vec3u(8u))*(1./16777216.)-.5;
+            sum+=transport(p+jitter,normal,sun,seed+index);
         }
         let count=f32(u.rays);
         samples=min(65536.,samples+count);
-        energy=mix(avg,sum/count,count/samples);
-        history[local]=History(energy.x,energy.y,energy.z,samples,z);
+        let traced=mix(avg,sum/count,count/samples);
+        history[local]=History(traced.x,traced.y,traced.z,samples,z);
+        // Fade out the short voxel rays where the local volume ends.
+        energy=mix(energy,traced,local_weight);
     }
     let fill=max(.10,1.-.62*u.key-.52*u.bounce);
     let color=palette(tone)*(energy+fill);
